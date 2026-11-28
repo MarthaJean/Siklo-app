@@ -1,31 +1,45 @@
 <div align="center">
-  <img src="docs/assets/siklo-wordmark.png" alt="SIKLO wordmark" width="220" />
-  <img src="docs/assets/siklo-seller-mascot.svg" alt="Friendly SIKLO carabao mascot" width="105" />
-  <br />
-  <img src="docs/assets/readme-banner.svg" alt="SIKLO — Turn waste into worth. A marketplace for agricultural materials." width="100%" />
-
-  <h1>SIKLO</h1>
-  <p><strong>A marketplace giving reusable agricultural materials a second life.</strong></p>
-
-  [![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
-  [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-  [![Vite](https://img.shields.io/badge/Vite-6-646cff?logo=vite&logoColor=white)](https://vite.dev/)
-  [![Supabase](https://img.shields.io/badge/Supabase-Auth%20%26%20Postgres-3fcf8e?logo=supabase&logoColor=white)](https://supabase.com/)
+  <img src="docs/assets/readme-hero.png" alt="SIKLO wordmark and carabao: From farm leftovers to useful goods." width="100%" />
 </div>
 
-## Table of contents
+# SIKLO
 
+SIKLO connects people selling reusable agricultural materials with people who
+can put them to work. Explore goods, manage farm material listings, and
+coordinate orders in dedicated Buyer and Seller workspaces.
+
+## Contents
+
+- [Quick start](#quick-start)
 - [About SIKLO](#about-siklo)
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Technology](#technology)
-- [Architecture](#architecture)
-- [Install SIKLO on Windows](#install-siklo-on-windows)
-- [Authentication and backend notes](#authentication-and-backend-notes)
-- [Developer checks](#developer-checks)
-- [Known limitations](#known-limitations)
-- [Project structure](#project-structure)
-- [Credits and license](#credits-and-license)
+- [Application previews](#application-previews)
+- [Buyer, Seller, and Administrator workspaces](#buyer-seller-and-administrator-workspaces)
+- [Technology stack](#technology-stack)
+- [System architecture](#system-architecture)
+- [Complete installation instructions](#complete-installation-instructions)
+- [Authentication and environment configuration](#authentication-and-environment-configuration)
+- [Troubleshooting](#troubleshooting)
+- [Maintenance notes](#maintenance-notes)
+- [License and asset credits](#license-and-asset-credits)
+
+## Quick start
+
+Install [Node.js](https://nodejs.org/en/download/) and
+[Git](https://git-scm.com/download/win), then run these commands in PowerShell:
+
+```powershell
+git clone https://github.com/MarthaJean/Siklo-app.git
+Set-Location .\Siklo-app
+npm.cmd ci
+Copy-Item .env.example .env.local
+# Edit .env.local with the frontend-safe Supabase URL and public key from the owner.
+npm.cmd run dev -- --port 1212
+```
+
+Open [http://localhost:1212](http://localhost:1212). This local copy needs
+internet access and authorized configuration for the existing Supabase backend.
+For help installing the tools, filling `.env.local`, registering, or reopening
+the app later, follow the [complete installation instructions](#complete-installation-instructions).
 
 ## About SIKLO
 
@@ -39,7 +53,22 @@ SIKLO includes separate Buyer, Seller, and Administrator workspaces. It depends
 on an internet connection and an authorized hosted Supabase backend; it is not
 an offline application.
 
-## Features
+## Application previews
+
+These are genuine captures of public pages from the published release, cropped
+to the application viewport. They contain no customer account information.
+Workspace screens require an authorized demonstration session; none is shown
+here as a substitute for an actual capture.
+
+### Landing page
+
+![SIKLO landing page showing the farm harvest hero and marketplace introduction](docs/assets/readme-landing.png)
+
+### Registration
+
+![SIKLO registration page showing Google, Buyer and Seller choices, and the carabao mascot](docs/assets/readme-registration.png)
+
+## Buyer, Seller, and Administrator workspaces
 
 ### Buyer
 
@@ -72,36 +101,14 @@ an offline application.
 
 ### Authentication
 
-- Register and sign in with email and password.
-- Verify email and recover an account through Supabase Auth.
-- Start Google sign-in or sign-up; new Google users select Buyer or Seller
-  during account completion.
-- Route authenticated users according to their trusted account role.
-- Keep Administrator provisioning outside public registration.
+- Register and sign in with email and password; verify email and recover an
+  account through Supabase Auth.
+- The interface includes Google sign-in and a first-time Buyer/Seller account
+  completion flow. Its live authorization return has not been verified.
+- Role-aware navigation uses trusted account role data. Public registration
+  does not offer Administrator privileges.
 
-The Google provider and account-completion migration are configured for the
-existing backend, and the frontend readiness flag enables the button. **A real
-Google OAuth return and completed Buyer/Seller login have not yet been
-demonstrated.** Do not treat this implementation as live-verified until the
-owner completes that browser test. The Google Client Secret belongs only in
-Supabase provider settings, never in the frontend.
-
-## Screenshots
-
-These are genuine, privacy-reviewed captures of the public landing and
-registration pages. No authenticated account data is shown. Authenticated
-workspace screenshots are omitted because no controlled demonstration
-accounts were available for capture.
-
-<p align="center">
-  <img src="docs/assets/readme-landing.png" alt="SIKLO public landing page in its forest-green and warm-cream theme" width="100%" />
-</p>
-
-<p align="center">
-  <img src="docs/assets/readme-registration.png" alt="SIKLO registration page with Buyer and Seller choices and Google sign-up" width="100%" />
-</p>
-
-## Technology
+## Technology stack
 
 - **Frontend:** Vue 3, TypeScript, Vuetify, Vite, Vue Router, and Pinia.
 - **Authentication and data:** Supabase Auth, PostgreSQL, PostgREST, and
@@ -113,33 +120,15 @@ accounts were available for capture.
 - **Testing:** Node's built-in test runner for local workflow and role-isolation
   tests.
 
-## Architecture
+## System architecture
 
-```mermaid
-flowchart LR
-  Buyer[Buyer] --> Browser
-  Seller[Seller] --> Browser
-  Admin[Administrator] --> Browser
-  Browser[Vue 3 + TypeScript<br/>Vuetify + Pinia + Vue Router]
-  Browser -->|Email / Google OAuth redirect| Auth[Supabase Auth]
-  Google[Google] <--> Auth
-  Browser -->|user-scoped API requests| REST[Supabase PostgREST + RLS]
-  REST --> DB[(PostgreSQL)]
-  Browser -->|listing photos| Storage[Supabase Storage]
-  Browser -->|route / geocoding requests| Functions[Supabase Edge Functions]
-  Functions --> ORS[OpenRouteService]
-  Browser --> Leaflet[Leaflet maps]
-  Leaflet --> OSM[OpenStreetMap tiles]
-```
+[![SIKLO architecture: Buyer, Seller and Administrator workspaces connect through a Vue app to Supabase Authentication, PostgreSQL, Storage and routing functions](docs/assets/readme-architecture.png)](docs/assets/readme-architecture.png)
 
-Role-aware navigation is handled in the Vue application. Authorization and
-data isolation must still be enforced by Supabase policies and trusted server
-logic. The browser uses only `VITE_SUPABASE_URL` and a public publishable/anon
-key. Never put a Supabase service-role key, database password, Google Client
-Secret, or routing API key in a `VITE_` variable: Vite can expose every
-`VITE_` value in browser assets.
+Select the diagram to view it at full resolution. The browser uses a
+publishable/anon key; account permissions and data isolation depend on
+trusted server logic and Supabase row-level security.
 
-## Install SIKLO on Windows
+## Complete installation instructions
 
 These steps install a local copy that connects to the already configured
 SIKLO backend. They do not create a new Supabase or Google Cloud project and
@@ -206,7 +195,7 @@ Optional shortcut: if the VS Code installer added the `code` command, run
 In the VS Code terminal, select **Terminal → New Terminal** and run:
 
 ```powershell
-npm ci
+npm.cmd ci
 ```
 
 This installs the exact package versions recorded in `package-lock.json`.
@@ -269,15 +258,15 @@ stops the local server.
 1. Choose **Get started** on the landing page, then open **Sign up**.
 2. Register with email and password, choose **Buyer** or **Seller**, and
    follow the email-verification message if Supabase requests it.
-3. Alternatively, choose **Continue with Google**. A first-time Google user
-   completes the account profile and selects Buyer or Seller.
+3. Google sign-in is included in the interface, but its live authorization
+   return has not been verified. Use email registration until the owner has
+   verified the Google flow with an authorized account.
 4. Sign in to enter the workspace for the account's assigned role.
 5. Administrator access is not available through public sign-up; it must be
    provisioned through the trusted owner process.
 
-Google OAuth is configured for the existing backend, but its full live browser
-flow has not yet been verified. If account selection or callback fails, stop
-and report the error to the owner rather than changing provider credentials.
+If Google account selection or callback fails during verification, stop and
+report the error to the owner rather than changing provider credentials.
 
 ### 8. Start SIKLO again later
 
@@ -307,7 +296,7 @@ the latest `main` and reinstall exactly the locked dependencies:
 
 ```powershell
 git pull --ff-only origin main
-npm ci
+npm.cmd ci
 ```
 
 The `--ff-only` option prevents Git from silently creating a merge when local
@@ -315,30 +304,23 @@ and remote history has diverged. If Git refuses the update, stop and ask the
 owner to help resolve it. Your ignored `.env.local` is not overwritten by
 normal Git updates; keep a secure backup of its client-safe settings.
 
-### 10. Troubleshooting
+## Authentication and environment configuration
 
-| What you see | Safe fix |
-| --- | --- |
-| `node` or `npm` is not recognized | Reopen PowerShell after installing Node.js. Check `node --version` and `npm --version`. If Windows still cannot find them, rerun the official Node.js installer and keep its PATH option enabled. |
-| `git` is not recognized | Reopen PowerShell after installing Git for Windows. If needed, rerun its official installer with the standard command-line integration option. |
-| PowerShell blocks `npm.ps1` | Do not weaken the computer's execution policy. Run the Windows command shim instead: `npm.cmd ci` or `npm.cmd run dev -- --port 1212`. |
-| The command says the project or package file is missing | In the VS Code terminal run `Get-Location`. Use `Set-Location "$HOME\Projects\Siklo-app"` to enter the cloned folder. |
-| `.env.local` is missing | From the project root run `Copy-Item .env.example .env.local`, then fill in the authorized project URL and publishable/anon key. Restart Vite after editing. |
-| Supabase reports an invalid URL or key | Check for typos, extra quote marks, or spaces in `.env.local`. Use the URL and publishable/anon key supplied by the owner; never substitute a service-role key. Restart Vite. |
-| Port 1212 is already in use | First look for another SIKLO terminal and stop that server with **Ctrl+C**. Do not terminate an unfamiliar process. If you cannot identify it, ask the owner before changing ports. |
-| `localhost:1212` does not open | Confirm the Vite terminal is still running and says the server is ready. Check the URL spelling and try refreshing the browser. The app needs internet access to reach Supabase and map services. |
-| Google button is unavailable | Check that `VITE_GOOGLE_AUTH_READY=true` is in `.env.local`, then stop and restart Vite. The owner must also confirm the existing Supabase Google provider and redirect settings; do not add a Google Client Secret to the frontend. |
-| Google returns a redirect or callback error | Stop and send the error text to the owner. The existing configuration uses `http://localhost:1212/auth/complete`; do not change production OAuth settings yourself. |
-| Email verification does not arrive | Check the email address and spam/junk folder, then wait briefly. Use the app's available resend option or contact the owner if delivery still fails. |
-| `npm ci` fails | Check internet access and that the terminal is in `Siklo-app`. Retry `npm ci` after the connection is stable. If the error repeats, keep the full error text and contact the owner; do not delete the lockfile. |
-
-## Authentication and backend notes
+`.env.local` is private and must never be committed. Only frontend-safe
+configuration goes in `VITE_` variables. Obtain the Supabase URL and
+publishable/anon key from the owner through an authorized private channel.
+Keep Google Client Secrets, database passwords, service-role keys, SMTP
+passwords, and routing service credentials out of this file and out of Git.
 
 - SIKLO connects to the existing hosted Supabase project using frontend URL
   and publishable/anon configuration provided separately by the owner.
-- The Google provider and `20261129100000_google_account_completion.sql` have
-  been configured/applied for that project. The migration is included here.
-- That SQL was applied manually in the Supabase SQL Editor and is not recorded
+- The published release records the Google provider and
+  `20261129100000_google_account_completion.sql` as configured/applied for that
+  project. A live Google sign-in and role completion have not been verified.
+  The `VITE_GOOGLE_AUTH_READY` flag only shows the button; do not enable it for
+  another backend without verifying its role assignment and redirect settings.
+- According to the release notes, that SQL was applied manually in the
+  Supabase SQL Editor and is not recorded
   in `supabase_migrations.schema_migrations` (the latest recorded version
   remains `20261128120000`). **Do not run `supabase db push`, replay historical
   migrations, or modify the migration ledger against production.**
@@ -352,7 +334,26 @@ normal Git updates; keep a secure backup of its client-safe settings.
   map services. Some features may be unavailable if their hosted service is
   unreachable.
 
-## Developer checks
+## Troubleshooting
+
+| What you see | Safe fix |
+| --- | --- |
+| `node` or `npm` is not recognized | Reopen PowerShell after installing Node.js. Check `node --version` and `npm --version`. If Windows still cannot find them, rerun the official Node.js installer and keep its PATH option enabled. |
+| `git` is not recognized | Reopen PowerShell after installing Git for Windows. If needed, rerun its official installer with the standard command-line integration option. |
+| PowerShell blocks `npm.ps1` | Do not weaken the computer's execution policy. Run the Windows command shim instead: `npm.cmd ci` or `npm.cmd run dev -- --port 1212`. |
+| The command says the project or package file is missing | In the VS Code terminal run `Get-Location`. Use `Set-Location "$HOME\Projects\Siklo-app"` to enter the cloned folder. |
+| `.env.local` is missing | From the project root run `Copy-Item .env.example .env.local`, then fill in the authorized project URL and publishable/anon key. Restart Vite after editing. |
+| Supabase reports an invalid URL or key | Check for typos, extra quote marks, or spaces in `.env.local`. Use the URL and publishable/anon key supplied by the owner; never substitute a service-role key. Restart Vite. |
+| Port 1212 is already in use | First look for another SIKLO terminal and stop that server with **Ctrl+C**. Do not terminate an unfamiliar process. If you cannot identify it, ask the owner before changing ports. |
+| `localhost:1212` does not open | Confirm the Vite terminal is still running and says the server is ready. Check the URL spelling and try refreshing the browser. The app needs internet access to reach Supabase and map services. |
+| Google button is unavailable | Ask the owner to confirm the provider, redirect settings, and trusted role completion before enabling `VITE_GOOGLE_AUTH_READY=true` and restarting Vite. Never add a Google Client Secret to the frontend. |
+| Google returns a redirect or callback error | Stop and send the error text to the owner. The existing configuration uses `http://localhost:1212/auth/complete`; do not change production OAuth settings yourself. |
+| Email verification does not arrive | Check the email address and spam/junk folder, then wait briefly. Use the app's available resend option or contact the owner if delivery still fails. |
+| `npm ci` fails | Check internet access and that the terminal is in `Siklo-app`. Retry `npm ci` after the connection is stable. If the error repeats, keep the full error text and contact the owner; do not delete the lockfile. |
+
+## Maintenance notes
+
+### Developer checks
 
 Run these from the repository root after `npm ci`:
 
@@ -363,7 +364,7 @@ Run these from the repository root after `npm ci`:
 | `npm run build` | Type-check and production Vite build |
 | `node --test` | Built-in Node tests, including workflow and role-isolation cases |
 
-## Known limitations
+### Known limitations
 
 - Google OAuth has not yet been demonstrated end-to-end with a real Google
   account; treat it as pending owner verification.
@@ -377,7 +378,7 @@ Run these from the repository root after `npm ci`:
   credential path was removed; do not reintroduce a Groq credential as a
   frontend variable.
 
-## Project structure
+### Project structure
 
 ```text
 src/                  Vue pages, components, stores, services, router, themes
@@ -390,7 +391,7 @@ qa-phase8/            Administrator model and role-isolation tests
 docs/assets/          README banner, branding, and genuine public screenshots
 ```
 
-## Credits and license
+## License and asset credits
 
 The agricultural harvest hero image is a U.S. Department of Agriculture
 photograph credited to USDA Media / Lance Cheung; its source and public-domain
