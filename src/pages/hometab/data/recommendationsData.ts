@@ -5,11 +5,18 @@ export type RecommendationItem = {
   tag: string;
   icon: string;
   image_url: string;
-  seller: string;
+  seller?: string;
+  sellerId?: string;
   status: string;
   quality: string;
   rating: number;
   reviews: number;
+  price?: number | null;
+  purchaseEligible?: boolean;
+  purchaseMessage?: string | null;
+  availableQuantity?: number | null;
+  measurementUnit?: string | null;
+  locality?: string | null;
 };
 
 export const recommendations: RecommendationItem[] = [

@@ -1,99 +1,26 @@
+<script setup lang="ts">
+const props = withDefaults(defineProps<{ modelValue: boolean; loading?: boolean; announcementTitle?: string; errorMessage?: string }>(), { loading: false, announcementTitle: '', errorMessage: '' })
+const emit = defineEmits<{ 'update:modelValue': [value: boolean]; confirm: []; cancel: [] }>()
+</script>
+
 <template>
-  <v-dialog v-model="show" max-width="400px" persistent>
-    <v-card>
-      <v-card-title class="text-h6 pa-6">
-        <v-icon icon="mdi-alert-circle" color="warning" class="mr-3" />
-        Confirm Delete
-      </v-card-title>
-
-      <v-card-text class="pa-6">
-        <p class="mb-4">
-          Are you sure you want to delete this announcement?
-        </p>
-
-        <v-alert
-          type="warning"
-          variant="tonal"
-          class="mb-0"
-        >
-          <template v-slot:text>
-            <strong>This action cannot be undone.</strong>
-            <br>
-            The announcement will be permanently removed from the system.
-          </template>
-        </v-alert>
-      </v-card-text>
-
-      <v-card-actions class="pa-6">
-        <v-spacer />
-        <v-btn
-          @click="handleCancel"
-          variant="outlined"
-          :disabled="loading"
-        >
-          Cancel
-        </v-btn>
-        <v-btn
-          @click="handleConfirm"
-          color="error"
-          :loading="loading"
-          :disabled="loading"
-        >
-          <v-icon start>mdi-delete</v-icon>
-          Delete
-        </v-btn>
-      </v-card-actions>
+  <v-dialog :model-value="props.modelValue" @update:model-value="value => emit('update:modelValue', value)" max-width="460" persistent>
+    <v-card class="admin-delete-card">
+      <p class="admin-eyebrow">SIKLO / ANNOUNCEMENTS</p>
+      <h2>Delete announcement?</h2>
+      <p><strong>{{ props.announcementTitle }}</strong> will be permanently removed from the marketplace. This action cannot be undone.</p>
+      <p v-if="props.errorMessage" class="admin-delete-error" role="alert">{{ props.errorMessage }}</p>
+      <v-card-actions><v-spacer /><v-btn variant="outlined" color="primary" :disabled="props.loading" @click="emit('cancel')">Cancel</v-btn><v-btn variant="flat" color="error" :loading="props.loading" @click="emit('confirm')">Delete announcement</v-btn></v-card-actions>
     </v-card>
   </v-dialog>
 </template>
 
-<script setup lang="ts">
-import { computed } from 'vue'
-
-// Props
-type Props = {
-  modelValue: boolean
-  loading?: boolean
-  announcementTitle?: string
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  modelValue: false,
-  loading: false,
-  announcementTitle: ''
-})
-
-// Emits
-type Emits = {
-  'update:modelValue': [value: boolean]
-  confirm: []
-  cancel: []
-}
-
-const emit = defineEmits<Emits>()
-
-// Computed
-const show = computed({
-  get: () => props.modelValue,
-  set: (value: boolean) => emit('update:modelValue', value)
-})
-
-// Methods
-const handleConfirm = () => {
-  emit('confirm')
-}
-
-const handleCancel = () => {
-  emit('cancel')
-}
-</script>
-
 <style scoped>
-.v-card {
-  border-radius: 12px !important;
-}
-
-.v-alert {
-  border-radius: 8px !important;
-}
+.admin-delete-card { padding: 24px; background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); border-radius: 3px; }
+.admin-delete-card h2 { margin: 7px 0 14px; font: 400 27px/1.2 Georgia, serif; }
+.admin-delete-card > p:not(.admin-eyebrow) { margin: 0 0 20px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.admin-delete-card .admin-delete-error { padding: 10px 12px; border-left: 3px solid #b05243; background: rgba(176,82,67,.09); }
+.admin-delete-card .v-card-actions { padding: 0; gap: 8px; flex-wrap: wrap; }
+.admin-delete-card .v-btn { text-transform: none; letter-spacing: 0; border-radius: 3px; }
+@media(max-width: 420px) { .admin-delete-card { padding: 20px; }.admin-delete-card .v-card-actions .v-btn { flex: 1; } }
 </style>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 150" role="img" aria-labelledby="title desc">
+  <title id="title">SIKLO carabao</title>
+  <desc id="desc">A friendly Philippine carabao with curved horns and a green leaf neckerchief.</desc>
+  <!-- Transparent canvas; the silhouette remains legible against cream and forest surfaces. -->
+  <path d="M43 48C26 45 18 36 21 20c11 11 21 12 33 8l8 23Z" fill="#dfc79b" stroke="#344f43" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M117 48c17-3 25-12 22-28-11 11-21 12-33 8l-8 23Z" fill="#dfc79b" stroke="#344f43" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M32 54c-13-5-17-2-18 5-1 9 7 20 21 18Z" fill="#6e7762" stroke="#344f43" stroke-width="3"/>
+  <path d="M128 54c13-5 17-2 18 5 1 9-7 20-21 18Z" fill="#6e7762" stroke="#344f43" stroke-width="3"/>
+  <path d="M37 63c0-24 18-39 43-39s43 15 43 39v25c0 29-18 47-43 47S37 117 37 88Z" fill="#66735f" stroke="#344f43" stroke-width="3"/>
+  <path d="M47 59c5-18 20-28 33-28s28 10 33 28c-10-7-21-11-33-11S57 52 47 59Z" fill="#778573"/>
+  <path d="M47 79c0-7 4-12 10-12 5 0 8 4 8 10 0 7-4 12-10 12-5 0-8-4-8-10Zm48-2c0-6 3-10 8-10 6 0 10 5 10 12 0 6-3 10-8 10-6 0-10-5-10-12Z" fill="#efe5cd"/>
+  <ellipse cx="57" cy="78" rx="4.5" ry="6" fill="#203a31"/>
+  <ellipse cx="103" cy="78" rx="4.5" ry="6" fill="#203a31"/>
+  <circle cx="59" cy="75" r="1.8" fill="#fff9eb"/>
+  <circle cx="105" cy="75" r="1.8" fill="#fff9eb"/>
+  <path d="M47 105c0-14 12-24 33-24s33 10 33 24c0 20-15 33-33 33s-33-13-33-33Z" fill="#d8bd95" stroke="#344f43" stroke-width="3"/>
+  <ellipse cx="63" cy="105" rx="4" ry="3" fill="#85684d"/>
+  <ellipse cx="97" cy="105" rx="4" ry="3" fill="#85684d"/>
+  <path d="M70 118q10 8 20 0" fill="none" stroke="#73573f" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M54 131q26 19 52 0l-8 15H62Z" fill="#245b43" stroke="#204534" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M78 133c7-11 15-16 24-14-4 10-11 16-24 16Z" fill="#9ebd7d" stroke="#245b43" stroke-width="2"/>
+  <path d="M78 134c7-8 14-11 20-12" fill="none" stroke="#477651" stroke-width="1.5"/>
+</svg>

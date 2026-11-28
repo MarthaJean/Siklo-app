@@ -2,7 +2,8 @@ import { computed, ref } from "vue";
 import type { Ref } from "vue";
 import { defineStore } from "pinia";
 import { useRouter } from "vue-router";
-import { supabase, supabaseAdmin } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
+import { getRoleIdFromUser, ROLE_BUYER, ROLE_SELLER } from "@/utils/auth";
 interface UserData {
   id: string;
   email?: string;
@@ -11,12 +12,6 @@ interface UserData {
   app_metadata?: Record<string, any>;
   full_name?: string;
   role_id?: number;
-}
-
-interface SessionUser {
-  id: string;
-  email?: string;
-  user_metadata: Record<string, any>;
 }
 
 export const useAuthUserStore = defineStore("authUser", () => {
@@ -32,25 +27,44 @@ export const useAuthUserStore = defineStore("authUser", () => {
   const isAuthenticated = computed(() => userData.value !== null);
   const userEmail = computed(() => userData.value?.email || null);
   const userName = computed(() => userData.value?.user_metadata?.full_name || userData.value?.email || null);
-  const userRole = computed(() => userData.value?.user_metadata?.role || null);
+  const roleId = computed(() => getRoleIdFromUser(userData.value));
+  const userRole = computed(() => roleId.value);
+  const userType = computed<"buyer" | "seller" | null>(() => {
+    if (roleId.value === ROLE_SELLER) {
+      return "seller";
+    }
+
+    if (roleId.value === ROLE_BUYER) {
+      return "buyer";
+    }
+
+    return null;
+  });
 
  async function registerUser(
     email: string,
     password: string,
     username: string,
-    roleId: number,
-
+   userType: "buyer" | "seller",
   ) {
+    if (userType !== "buyer" && userType !== "seller") {
+      return { error: new Error("Please select a valid account type") };
+    }
+
     loading.value = true;
     try {
+      const emailRedirectTo =
+        typeof window !== "undefined" ? `${window.location.origin}/auth` : undefined;
+
       const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             full_name: username,
-            role: roleId,
-          }
+            user_type: userType,
+          },
+          ...(emailRedirectTo ? { emailRedirectTo } : {}),
         }
       });
 
@@ -62,7 +76,13 @@ export const useAuthUserStore = defineStore("authUser", () => {
         return { error: new Error("Signup failed") };
       }
 
-      return { data: { id: signUpData.user.id, email } };
+      return {
+        data: {
+          id: signUpData.user.id,
+          email,
+          requiresEmailConfirmation: !signUpData.session,
+        },
+      };
     } finally {
       loading.value = false;
     }
@@ -85,11 +105,12 @@ export const useAuthUserStore = defineStore("authUser", () => {
       }
 
       const user = data.user;
+      const authenticatedRoleId = getRoleIdFromUser(user);
       localStorage.setItem("access_token", data.session.access_token);
       localStorage.setItem("refresh_token", data.session.refresh_token);
       localStorage.setItem("auth_id", user.id);
 
-      // Update the store's userData with Supabase user data only
+      // Authorization roles come only from app_metadata, which users cannot edit.
       userData.value = {
         id: user.id,
         email: user.email,
@@ -97,13 +118,10 @@ export const useAuthUserStore = defineStore("authUser", () => {
         user_metadata: user.user_metadata,
         app_metadata: user.app_metadata,
         full_name: user.user_metadata?.full_name,
-        role_id: user.user_metadata?.role,
+        role_id: authenticatedRoleId ?? undefined,
       };
 
-      // Log successful login with current user role ID
-      console.log('Successful login - Current user role ID:', user.user_metadata?.role);
-
-      return { user };
+      return { user, roleId: authenticatedRoleId };
     } finally {
       loading.value = false;
     }
@@ -142,18 +160,11 @@ export const useAuthUserStore = defineStore("authUser", () => {
 
       if (result.error || !result.user) {
         userData.value = null;
-        console.log("No authenticated user found on initialization");
         return;
       }
 
       // Set user data from getCurrentUser result
       userData.value = result.user;
-
-      // Log user role ID from metadata on mount
-      const roleId = result.user.user_metadata?.role;
-      console.log('User initialized on mount - Role ID:', roleId);
-      console.log('User metadata:', result.user.user_metadata);
-
     } catch (error) {
       console.error("Error initializing auth:", error);
       userData.value = null;
@@ -189,7 +200,7 @@ export const useAuthUserStore = defineStore("authUser", () => {
           user_metadata: user.user_metadata,
           app_metadata: user.app_metadata,
           full_name: user.user_metadata?.full_name,
-          role_id: user.user_metadata?.role,
+          role_id: getRoleIdFromUser(user) ?? undefined,
         }
       };
     } catch (error) {
@@ -204,32 +215,72 @@ export const useAuthUserStore = defineStore("authUser", () => {
   async function getCurrentUser() {
     loading.value = true;
     try {
-      const { data: { user }, error } = await supabase.auth.getUser();
+      let {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
 
-      if (error) {
-        return { error };
+      if ((error || !user) && typeof window !== "undefined") {
+        const storedAccessToken = localStorage.getItem("access_token");
+        const storedRefreshToken = localStorage.getItem("refresh_token");
+
+        if (storedAccessToken && storedRefreshToken) {
+          const { data: refreshedData, error: refreshError } =
+            await supabase.auth.setSession({
+              access_token: storedAccessToken,
+              refresh_token: storedRefreshToken,
+            });
+
+          if (!refreshError && refreshedData.session && refreshedData.user) {
+            user = refreshedData.user;
+            error = null;
+            localStorage.setItem(
+              "access_token",
+              refreshedData.session.access_token,
+            );
+            localStorage.setItem(
+              "refresh_token",
+              refreshedData.session.refresh_token,
+            );
+            localStorage.setItem("auth_id", refreshedData.user.id);
+          }
+        }
       }
 
-      if (!user) {
-        return { error: new Error("No authenticated user") };
+      if (error || !user) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("access_token");
+          localStorage.removeItem("refresh_token");
+          localStorage.removeItem("auth_id");
+        }
+        userData.value = null;
+        return { error: error || new Error("No authenticated user") };
       }
 
-      const userData: UserData = {
+      // OAuth redirects use Supabase's own session storage. Keep the legacy
+      // route guard's token cache in sync only after getUser verifies it.
+      if (typeof window !== "undefined") {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session) {
+          localStorage.setItem("access_token", sessionData.session.access_token);
+          localStorage.setItem("refresh_token", sessionData.session.refresh_token);
+          localStorage.setItem("auth_id", user.id);
+        }
+      }
+
+      const resolvedUser: UserData = {
         id: user.id,
         email: user.email,
         created_at: user.created_at,
         user_metadata: user.user_metadata,
         app_metadata: user.app_metadata,
         full_name: user.user_metadata?.full_name,
-        role_id: user.user_metadata?.role,
+        role_id: getRoleIdFromUser(user) ?? undefined,
       };
 
-      // Log user role ID from metadata
-      const roleId = user.user_metadata?.role;
-      console.log('getCurrentUser - User Role ID from metadata:', roleId);
-      console.log('getCurrentUser - Full user metadata:', user.user_metadata);
+      userData.value = resolvedUser;
 
-      return { user: userData };
+      return { user: resolvedUser };
     } catch (error) {
       console.error("Error fetching current user:", error);
       return { error };
@@ -238,76 +289,49 @@ export const useAuthUserStore = defineStore("authUser", () => {
     }
   }
 
-  // Get all users using admin service role
+  // Get all users requires a server-side endpoint.
   async function getAllUsers() {
-    loading.value = true;
-    try {
-      const { data, error } = await supabaseAdmin.auth.admin.listUsers();
-
-      if (error) {
-        console.error("Error fetching all users:", error);
-        return { error };
-      }
-
-      if (!data?.users) {
-        return { error: new Error("No users data returned") };
-      }
-
-      // Map users to the expected format
-      const mappedUsers: UserData[] = data.users.map(user => ({
-        id: user.id,
-        email: user.email,
-        created_at: user.created_at,
-        user_metadata: user.user_metadata,
-        app_metadata: user.app_metadata,
-        full_name: user.user_metadata?.full_name,
-        role_id: user.user_metadata?.role
-      }));
-
-      // Store users in the reactive state
-      users.value = mappedUsers;
-
-      return { users: mappedUsers };
-    } catch (error) {
-      console.error("Error fetching all users:", error);
-      return { error };
-    } finally {
-      loading.value = false;
-    }
+    const error = new Error(
+      "Listing all users requires a server-side endpoint. The service-role key cannot be used in the browser.",
+    );
+    return { users: [] as UserData[], error };
   }
 
-  // Delete user using admin service role
+  // Delete user requires a server-side endpoint.
   async function deleteUser(userId: string) {
-    loading.value = true;
-    try {
-      const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
-
-      if (error) {
-        console.error("Error deleting user:", error);
-        return { error };
-      }
-
-      // Remove user from local state
-      users.value = users.value.filter(user => user.id !== userId);
-
-      return { success: true };
-    } catch (error) {
-      console.error("Error deleting user:", error);
-      return { error };
-    } finally {
-      loading.value = false;
-    }
+    void userId;
+    return {
+      error: new Error(
+        "Deleting users requires a server-side endpoint. The service-role key cannot be used in the browser.",
+      ),
+    };
   }
 
-  // Update user using admin service role
+  // Update the signed-in user's profile with their own JWT.
   async function updateUser(userId: string, updateData: {
     email?: string;
     password?: string;
     user_metadata?: Record<string, any>;
   }) {
+    if (userId !== userData.value?.id) {
+      return {
+        error: new Error(
+          "Updating other users requires a server-side endpoint. The service-role key cannot be used in the browser.",
+        ),
+      };
+    }
     loading.value = true;
     try {
-      const { data, error } = await supabaseAdmin.auth.admin.updateUserById(userId, updateData);
+      const payload: {
+        email?: string;
+        password?: string;
+        data?: Record<string, any>;
+      } = {};
+      if (updateData.email) payload.email = updateData.email;
+      if (updateData.password) payload.password = updateData.password;
+      if (updateData.user_metadata) payload.data = updateData.user_metadata;
+
+      const { data, error } = await supabase.auth.updateUser(payload);
 
       if (error) {
         console.error("Error updating user:", error);
@@ -326,7 +350,7 @@ export const useAuthUserStore = defineStore("authUser", () => {
         user_metadata: data.user.user_metadata,
         app_metadata: data.user.app_metadata,
         full_name: data.user.user_metadata?.full_name,
-        role_id: data.user.user_metadata?.role
+        role_id: getRoleIdFromUser(data.user) ?? undefined
       };
 
       const userIndex = users.value.findIndex(user => user.id === userId);
@@ -363,7 +387,9 @@ export const useAuthUserStore = defineStore("authUser", () => {
     isAuthenticated,
     userEmail,
     userName,
+    roleId,
     userRole,
+    userType,
 
     // Actions
     registerUser,

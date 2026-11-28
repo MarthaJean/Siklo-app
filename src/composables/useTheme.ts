@@ -5,7 +5,7 @@
  * and applies themes to Vuetify instance
  */
 
-import { readonly, ref } from 'vue'
+import { computed, readonly, ref } from 'vue'
 import { vuetify } from '@/plugins/vuetify'
 import { createDynamicThemes } from '@/themes'
 
@@ -15,6 +15,16 @@ const themeLoadError = ref<string | null>(null)
 const isLoadingTheme = ref(false)
 
 export function useTheme () {
+  const savedTheme = typeof window === "undefined"
+    ? null
+    : window.localStorage.getItem("siklo-theme");
+
+  if (savedTheme === "light" || savedTheme === "dark") {
+    vuetify.theme.global.name.value = savedTheme;
+  } else {
+    vuetify.theme.global.name.value = "light";
+  }
+
   /**
    * Initialize and load dynamic themes from external-page.json
    */
@@ -48,13 +58,19 @@ export function useTheme () {
     }
   }
 
+  const isDark = computed(() => vuetify.theme.global.name.value === "dark")
+
   /**
    * Toggle between light and dark themes
    */
   const toggleTheme = (): void => {
     if (vuetify.theme) {
       const currentTheme = vuetify.theme.global.name.value
-      vuetify.theme.global.name.value = currentTheme === 'light' ? 'dark' : 'light'
+      const nextTheme = currentTheme === 'light' ? 'dark' : 'light'
+      vuetify.theme.global.name.value = nextTheme
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('siklo-theme', nextTheme)
+      }
     }
   }
 
@@ -64,6 +80,9 @@ export function useTheme () {
   const setTheme = (themeName: 'light' | 'dark'): void => {
     if (vuetify.theme) {
       vuetify.theme.global.name.value = themeName
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('siklo-theme', themeName)
+      }
     }
   }
 
@@ -79,6 +98,7 @@ export function useTheme () {
     isThemeLoaded: readonly(isThemeLoaded),
     themeLoadError: readonly(themeLoadError),
     isLoadingTheme: readonly(isLoadingTheme),
+    isDark,
 
     // Actions
     initializeTheme,

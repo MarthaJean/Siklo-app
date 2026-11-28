@@ -1,14 +1,16 @@
 <script lang="ts" setup>
+import { useRouter } from "vue-router";
 interface Props {
   isDarkMode?: boolean;
 }
 
 const props = defineProps<Props>();
+const router = useRouter();
 
 const scrollTo = (id: string) => {
   const el = document.getElementById(id);
   if (el) {
-    el.scrollIntoView({ behavior: "smooth" });
+    el.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 };
 </script>
@@ -17,15 +19,17 @@ const scrollTo = (id: string) => {
   <footer class="footer">
     <div class="cta-banner" :class="{ 'cta-banner-dark': props.isDarkMode }">
       <h2>Ready to turn waste into income?</h2>
-      <button class="btn btn-primary" @click="scrollTo('auth')">
+      <button class="btn btn-primary" @click="router.push('/auth')">
         Start Selling on Siklo &rarr;
       </button>
     </div>
     <div class="footer-content">
       <div class="footer-logo">
         <img
-          src="/assets/logo.png"
+          src="/assets/siklo-wordmark.png"
           alt="Siklo Logo"
+          width="91"
+          height="40"
           class="footer-logo-img"
           :style="{
             filter: props.isDarkMode ? 'brightness(0) invert(1)' : 'none',
@@ -56,9 +60,9 @@ const scrollTo = (id: string) => {
 }
 
 .cta-banner {
-  background: var(--accent-yellow);
+  background: #d9e8d5;
   padding: 80px 5%;
-  color: #ffffff;
+  color: #11291f;
 }
 
 .cta-banner-dark {
@@ -67,23 +71,27 @@ const scrollTo = (id: string) => {
 
 .cta-banner h2 {
   font-family: var(--font-serif);
-  font-size: clamp(32px, 5vw, 48px);
-  margin-bottom: 30px;
+  font-size: clamp(36px, 5vw, 62px);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  margin: 0 auto 28px;
+  max-width: 760px;
 }
 
 .btn {
   font-family: var(--font-sans);
   font-weight: 600;
   padding: 14px 32px;
-  border-radius: 50px;
+  border-radius: 4px;
   cursor: pointer;
   border: none;
-  transition: all 0.3s;
+  transition: background-color 0.2s, box-shadow 0.2s;
   font-size: 16px;
 }
 
 .btn-primary {
-  background: var(--primary-green);
+  background: #11291f;
   color: white;
 }
 
@@ -93,8 +101,9 @@ const scrollTo = (id: string) => {
 }
 
 .footer-content {
-  background: var(--card-bg);
-  padding: 60px 5% 30px;
+  background: #f6f7f0;
+  padding: 54px 5% 30px;
+  border-top: 1px solid #d4e0d1;
 }
 
 .footer-logo {
@@ -123,14 +132,24 @@ const scrollTo = (id: string) => {
 }
 
 .footer-links a {
-  color: var(--text-dark);
+  color: #263f2d;
   text-decoration: none;
   font-weight: 500;
 }
 
 .copyright {
-  color: var(--text-body);
+  color: #536657;
   opacity: 0.7;
   font-size: 14px;
 }
+.footer-links a:focus-visible,
+.btn:focus-visible {
+  outline: 3px solid #b98c48;
+  outline-offset: 4px;
+}
+.footer-links a:hover { text-decoration: underline; }
+.footer .cta-banner-dark { background: #294433; color: #edf3e9; }
+.footer .cta-banner-dark .btn-primary { background: #8bc9a1; color: #11291f; }
+.dark-mode .footer-content { background: #17251b; border-color: #3e5844; }
+.dark-mode .footer-links a, .dark-mode .copyright, .dark-mode .footer-tagline { color: #d3e3d2; }
 </style>

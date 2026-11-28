@@ -2,10 +2,26 @@ import { ref, computed, watch } from "vue";
 import { useAuthUserStore } from "@/stores/authUser";
 import { useUserPagesStore } from "@/stores/pages";
 import {
+  hasRoleAccess,
+  isAdminRole,
+  isSellerRole,
+} from "@/utils/auth";
+import {
   navigationConfig,
   type NavigationGroup,
   type NavigationItem,
 } from "@/utils/navigation";
+
+const BASE_AUTHENTICATED_ROUTES = new Set([
+  "/home",
+  "/search",
+  "/cart",
+  "/orders",
+  "/chat",
+  "/account/settings",
+]);
+
+const SELLER_ONLY_ROUTES = new Set(["/mylistings", "/add-listings"]);
 
 export const useUserPermissions = () => {
   const authStore = useAuthUserStore();
@@ -15,13 +31,10 @@ export const useUserPermissions = () => {
   const isLoading = ref(false);
   const error = ref<string | null>(null);
 
-  // Get current user's role ID
-  const userRoleId = computed(
-    () =>
-      authStore.userData?.role_id || authStore.userData?.user_metadata?.role,
-  );
+  const userRoleId = computed(() => authStore.roleId);
+  const isAdmin = computed(() => isAdminRole(userRoleId.value));
+  const isSeller = computed(() => isSellerRole(userRoleId.value));
 
-  // Fetch accessible pages for the current user's role
   const fetchUserAccessiblePages = async () => {
     if (!userRoleId.value) {
       userAccessiblePages.value = [];
@@ -47,22 +60,27 @@ export const useUserPermissions = () => {
     }
   };
 
-  // Check if user has access to a specific route
   const hasAccessToRoute = (route: string): boolean => {
-    // If no role ID, no access to any route
     if (!userRoleId.value) {
       return false;
     }
 
-    if (route === "/seller") {
-      return userRoleId.value === 2 || userRoleId.value === 1;
+    if (SELLER_ONLY_ROUTES.has(route)) {
+      return isSeller.value;
     }
 
-    if (route === "/buyer") {
-      return userRoleId.value === 3 || userRoleId.value === 1;
+    if (isAdmin.value) {
+      return true;
     }
 
-    // Always allow access to account pages (base user functionality)
+    if (route.startsWith("/admin")) {
+      return false;
+    }
+
+    if (BASE_AUTHENTICATED_ROUTES.has(route)) {
+      return true;
+    }
+
     if (route.startsWith("/account/")) {
       return true;
     }
@@ -70,28 +88,30 @@ export const useUserPermissions = () => {
     return userAccessiblePages.value.includes(route);
   };
 
-  // Check if user has access to any route in a group
   const hasAccessToGroup = (group: NavigationGroup): boolean => {
-    // If no role ID, no access
-    if (!userRoleId.value) {
+    if (!hasRoleAccess(userRoleId.value, group.roles)) {
       return false;
     }
 
-    // Check if any child in the group is accessible
-    return group.children.some((child) => hasAccessToRoute(child.route));
+    return group.children.some(
+      (child) =>
+        hasRoleAccess(userRoleId.value, child.roles) &&
+        hasAccessToRoute(child.route),
+    );
   };
 
-  // Filter navigation items based on user permissions
   const getFilteredNavigationItems = (
     items: NavigationItem[],
   ): NavigationItem[] => {
-    return items.filter((item) => hasAccessToRoute(item.route));
+    return items.filter(
+      (item) =>
+        hasRoleAccess(userRoleId.value, item.roles) &&
+        hasAccessToRoute(item.route),
+    );
   };
 
-  // Filter navigation groups based on user permissions
   const getFilteredNavigationGroups = (): NavigationGroup[] => {
     if (!userRoleId.value) {
-      // If no role, return empty array (no navigation items)
       return [];
     }
 
@@ -100,10 +120,11 @@ export const useUserPermissions = () => {
         ...group,
         children: getFilteredNavigationItems(group.children),
       }))
-      .filter((group) => group.children.length > 0); // Only show groups that have accessible children
+      .filter(
+        (group) => hasAccessToGroup(group) && group.children.length > 0,
+      );
   };
 
-  // Watch for role changes and refetch permissions
   watch(
     () => userRoleId.value,
     (newRoleId) => {
@@ -121,6 +142,8 @@ export const useUserPermissions = () => {
     isLoading,
     error,
     userRoleId,
+    isAdmin,
+    isSeller,
     hasAccessToRoute,
     hasAccessToGroup,
     getFilteredNavigationItems,

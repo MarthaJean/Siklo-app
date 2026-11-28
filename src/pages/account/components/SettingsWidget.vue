@@ -2,49 +2,63 @@
 import { ref, onMounted, computed } from 'vue'
 import { useToast } from 'vue-toastification'
 import { useAuthUserStore } from '@/stores/authUser'
-import { createDisplaySlugName, getEmailInitials, getErrorMessage } from '@/utils/helpers'
+import { supabase } from '@/lib/supabase'
+import { getEmailInitials, getErrorMessage } from '@/utils/helpers'
 import { passwordValidator } from '@/lib/validator'
 
 const toast = useToast()
 const authStore = useAuthUserStore()
+defineProps<{ sellerPresentation?: boolean }>()
 
-// Tab state
 const activeTab = ref(0)
 
-// Form state
 const userProfile = ref({
-  displayName: '',
+  username: '',
+  fullName: '',
+  email: '',
+  phone: ''
+})
+const savedProfile = ref({
+  username: '',
+  fullName: '',
   email: ''
 })
 
 const passwordForm = ref({
+  currentPassword: '',
   newPassword: '',
   confirmPassword: ''
 })
 
-// Loading states
+const showCurrentPassword = ref(false)
+const showNewPassword = ref(false)
+const showConfirmPassword = ref(false)
+const avatarFailed = ref(false)
+
 const loading = ref(false)
 const savingProfile = ref(false)
 const changingPassword = ref(false)
-
-// Form refs
 const passwordFormRef = ref<any>(null)
 
-// Computed properties - Use authStore email for more reliable data
 const userEmail = computed(() => authStore.userEmail || userProfile.value.email)
-const slugName = computed(() => createDisplaySlugName(userEmail.value))
+const profileName = computed(() => savedProfile.value.fullName || 'Account profile')
+const sellerDisplayName = computed(() => savedProfile.value.fullName || savedProfile.value.username || (authStore.userRole === 1 ? 'Administrator' : 'Seller'))
 const userInitials = computed(() => getEmailInitials(userEmail.value))
+const userRole = computed(() => authStore.userRole === 1 ? 'Administrator' : authStore.userType === 'seller' ? 'Seller' : authStore.userType === 'buyer' ? 'Buyer' : 'Account')
+const avatarUrl = computed(() => {
+  const metadata = authStore.userData?.user_metadata
+  const url = metadata?.avatar_url || metadata?.picture || metadata?.avatar
+  return typeof url === 'string' && url.trim() && !avatarFailed.value ? url : undefined
+})
 
-// Password validation computed properties
 const passwordRequirements = computed(() => {
   const password = passwordForm.value.newPassword
-
   return {
     length: password.length >= 8,
     upperAndLower: /(?=.*[a-z])(?=.*[A-Z])/.test(password),
     number: /(?=.*\d)/.test(password),
     special: /(?=.*[!@#$%&*()_+\-=\[\]{};':"\\|,.<>\/?])/.test(password),
-    different: password !== '' // We'll assume different from current for now
+    different: password !== '' && password !== passwordForm.value.currentPassword
   }
 })
 
@@ -53,32 +67,39 @@ const isPasswordValid = computed(() => {
   return reqs.length && reqs.upperAndLower && reqs.number && reqs.special && reqs.different
 })
 
-// Form validation rules
 const rules = {
-  required: (value: string) => !!value || 'Field is required',
-  email: (value: string) => {
-    const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    return pattern.test(value) || 'Invalid email address'
-  },
+  required: (value: string) => !!value?.trim() || 'Field is required',
+  email: (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || 'Invalid email address',
+  username: (value: string) =>
+    /^[A-Za-z0-9._-]{3,30}$/.test(value) || 'Use 3-30 letters, numbers, dots, underscores or hyphens',
+  phone: (value: string) =>
+    !value || /^\+?[\d\s-]{7,20}$/.test(value) || 'Use 7-20 digits, spaces or hyphens',
   password: (value: string) => passwordValidator(value),
   passwordMatch: (value: string) =>
     value === passwordForm.value.newPassword || 'Passwords do not match'
 }
 
-// Methods
 const loadUserProfile = async () => {
   try {
     loading.value = true
     const result = await authStore.getCurrentUser()
-
     if (result.error || !result.user) {
       toast.error('Failed to load user profile')
       return
     }
-
+    const metadata = result.user.user_metadata ?? {}
     userProfile.value = {
-      displayName: result.user.user_metadata?.full_name || result.user.full_name || '',
-      email: result.user.email || ''
+      username: metadata.username || metadata.full_name || '',
+      // Legacy accounts stored the username in full_name; only treat full_name
+      // as a real name once a separate username has been persisted.
+      fullName: metadata.username ? metadata.full_name || '' : '',
+      email: result.user.email || '',
+      phone: metadata.phone || ''
+    }
+    savedProfile.value = {
+      username: userProfile.value.username,
+      fullName: userProfile.value.fullName,
+      email: userProfile.value.email
     }
   } catch (error) {
     console.error('Error loading user profile:', error)
@@ -90,31 +111,43 @@ const loadUserProfile = async () => {
 
 const saveProfile = async () => {
   try {
+    const profile = userProfile.value
+    if (
+      rules.username(profile.username) !== true ||
+      rules.required(profile.fullName) !== true ||
+      rules.phone(profile.phone) !== true
+    ) {
+      toast.error('Please correct the profile fields before saving.')
+      return
+    }
     savingProfile.value = true
-
     if (!authStore.userData?.id) {
       toast.error('User not authenticated')
       return
     }
 
-    const updateData = {
-      email: userProfile.value.email,
+    // Only mutable, non-authorization metadata is sent. app_metadata (roles)
+    // is never accepted from the client, and email stays read-only here.
+    const result = await authStore.updateUser(authStore.userData.id, {
       user_metadata: {
         ...authStore.userData.user_metadata,
-        full_name: userProfile.value.displayName
+        username: profile.username.trim(),
+        full_name: profile.fullName.trim(),
+        phone: profile.phone.trim()
       }
-    }
-
-    const result = await authStore.updateUser(authStore.userData.id, updateData)
+    })
 
     if (result.error) {
       toast.error('Failed to update profile: ' + getErrorMessage(result.error))
       return
     }
 
-    // Update the current user data in the store
     await authStore.initializeAuth()
-
+    savedProfile.value = {
+      username: profile.username.trim(),
+      fullName: profile.fullName.trim(),
+      email: profile.email
+    }
     toast.success('Profile updated successfully!')
   } catch (error) {
     console.error('Error updating profile:', error)
@@ -124,46 +157,58 @@ const saveProfile = async () => {
   }
 }
 
+const resetProfile = async () => {
+  await loadUserProfile()
+}
+
 const changePassword = async () => {
   try {
     changingPassword.value = true
+    const form = passwordForm.value
 
-    if (!authStore.userData?.id) {
+    if (!authStore.userData?.id || !userEmail.value) {
       toast.error('User not authenticated')
       return
     }
-
-    if (passwordForm.value.newPassword !== passwordForm.value.confirmPassword) {
+    if (!form.currentPassword) {
+      toast.error('Enter your current password')
+      return
+    }
+    if (!isPasswordValid.value) {
+      toast.error('Please meet all password requirements')
+      return
+    }
+    if (form.newPassword !== form.confirmPassword) {
       toast.error('Passwords do not match')
       return
     }
 
-    if (passwordForm.value.newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters long')
+    // Verify the current password with Supabase Auth before changing it.
+    const { error: verifyError } = await supabase.auth.signInWithPassword({
+      email: userEmail.value,
+      password: form.currentPassword
+    })
+    if (verifyError) {
+      toast.error('Current password is incorrect.')
       return
     }
 
-    // Use Supabase admin to update password
     const result = await authStore.updateUser(authStore.userData.id, {
-      password: passwordForm.value.newPassword
+      password: form.newPassword
     })
-
     if (result.error) {
       toast.error('Failed to change password: ' + getErrorMessage(result.error))
       return
     }
 
-    // Clear password form
-    passwordForm.value = {
-      newPassword: '',
-      confirmPassword: ''
+    const { data: sessionData } = await supabase.auth.getSession()
+    if (sessionData.session) {
+      localStorage.setItem('access_token', sessionData.session.access_token)
+      localStorage.setItem('refresh_token', sessionData.session.refresh_token || '')
     }
 
-    // Reset form validation
-    if (passwordFormRef.value) {
-      passwordFormRef.value.resetValidation()
-    }
-
+    passwordForm.value = { currentPassword: '', newPassword: '', confirmPassword: '' }
+    passwordFormRef.value?.resetValidation()
     toast.success('Password changed successfully!')
   } catch (error) {
     console.error('Error changing password:', error)
@@ -173,280 +218,255 @@ const changePassword = async () => {
   }
 }
 
-// Initialize component
+const clearPasswordForm = () => {
+  passwordForm.value = { currentPassword: '', newPassword: '', confirmPassword: '' }
+  passwordFormRef.value?.resetValidation()
+}
+
+const hasDeliverySettings = computed(() => Boolean(slots.delivery))
+const slots = defineSlots<{ delivery?: () => unknown }>()
+
 onMounted(() => {
-  loadUserProfile()
+  void loadUserProfile()
 })
 </script>
 
 <template>
-  <v-row no-gutters class="fill-height">
-    <!-- Left Sidebar - Current Profile -->
-    <v-col cols="12" md="3" class="bg-grey-darken-4">
-      <v-card flat class="bg-grey-darken-4 text-white pa-6 fill-height">
-        <div class="d-flex align-center mb-4">
-          <v-icon icon="mdi-account-circle" class="mr-2" color="blue-accent-2"></v-icon>
-          <h3 class="text-h6 font-weight-medium">Current Profile</h3>
-          <v-spacer></v-spacer>
-          <v-icon icon="mdi-refresh" size="small" class="opacity-75"></v-icon>
-        </div>
-
-        <div class="text-center mb-6">
-          <v-avatar size="120" class="mb-4" color="primary">
-            <span class="text-h3 font-weight-bold text-white">
-              {{ userInitials }}
-            </span>
-          </v-avatar>
-
-          <h4 class="text-h5 font-weight-bold mb-1">{{ slugName }}</h4>
-          <p class="text-body-2 text-grey-lighten-1">{{ userEmail }}</p>
-        </div>
-      </v-card>
-    </v-col>
-
-    <!-- Main Content Area -->
-    <v-col cols="12" md="9">
-      <div class="pa-6">
-        <!-- Header -->
-        <div class="d-flex align-center mb-6">
-          <v-icon icon="mdi-cog" class="mr-3" color="blue-accent-2" size="large"></v-icon>
-          <h2 class="text-h4 font-weight-bold">Profile Settings</h2>
-        </div>
-
-        <!-- Tabs -->
-        <v-tabs
-          v-model="activeTab"
-          bg-color="transparent"
-          color="blue-accent-2"
-          class="mb-6"
-        >
-          <v-tab
-            :value="0"
-            prepend-icon="mdi-account"
-            class="text-uppercase font-weight-bold px-8"
-          >
-            Profile Information
-          </v-tab>
-
-          <v-tab
-            :value="1"
-            prepend-icon="mdi-lock"
-            class="text-uppercase font-weight-bold px-8"
-          >
-            Change Password
-          </v-tab>
-        </v-tabs>
-
-        <v-divider class="mb-6"></v-divider>
-
-        <!-- Tab Content -->
-        <v-tabs-window v-model="activeTab">
-          <!-- Profile Information Tab -->
-          <v-tabs-window-item :value="0">
-            <v-form @submit.prevent="saveProfile">
-              <v-row class="mt-4">
-                <v-col cols="12" sm="6">
-                  <v-text-field
-                    v-model="userProfile.displayName"
-                    label="Full Name"
-                    prepend-inner-icon="mdi-account"
-                    variant="outlined"
-                    density="comfortable"
-                    :rules="[rules.required]"
-                    :loading="loading"
-                    class="mb-4"
-                  ></v-text-field>
-                </v-col>
-                <v-col cols="12" sm="6">
-                  <v-text-field
-                    v-model="userProfile.email"
-                    label="Email Address"
-                    prepend-inner-icon="mdi-email"
-                    variant="outlined"
-                    density="comfortable"
-                    type="email"
-                    :rules="[rules.required, rules.email]"
-                    :loading="loading"
-                    class="mb-4"
-                    hint="Email cannot be changed here"
-                    persistent-hint
-                  ></v-text-field>
-                </v-col>
-              </v-row>
-
-              <v-row>
-                <v-col cols="12" sm="6">
-                  <v-text-field
-                    label="Phone Number"
-                    prepend-inner-icon="mdi-phone"
-                    variant="outlined"
-                    density="comfortable"
-                    class="mb-4"
-                    placeholder="Enter your phone number"
-                  ></v-text-field>
-                </v-col>
-              </v-row>
-
-              <v-row class="mt-4">
-                <v-col cols="12">
-                  <v-btn
-                    type="submit"
-                    color="blue-accent-2"
-                    variant="elevated"
-                    :loading="savingProfile"
-                    :disabled="loading"
-                    class="mr-4"
-                  >
-                    <v-icon icon="mdi-content-save" class="mr-2"></v-icon>
-                    Save Changes
-                  </v-btn>
-
-                  <v-btn
-                    variant="outlined"
-                    color="grey"
-                    :disabled="savingProfile || loading"
-                    @click="loadUserProfile"
-                  >
-                    <v-icon icon="mdi-refresh" class="mr-2"></v-icon>
-                    Reset
-                  </v-btn>
-                </v-col>
-              </v-row>
-            </v-form>
-          </v-tabs-window-item>
-
-          <!-- Change Password Tab -->
-          <v-tabs-window-item :value="1">
-            <v-form ref="passwordFormRef" @submit.prevent="changePassword">
-              <v-row>
-                <v-col cols="12" sm="6">
-                  <v-text-field
-                    v-model="passwordForm.newPassword"
-                    label="New Password"
-                    prepend-inner-icon="mdi-lock-plus"
-                    variant="outlined"
-                    density="comfortable"
-                    type="password"
-                    :rules="[rules.required, rules.password]"
-                    autocomplete="new-password"
-                    class="mb-4"
-                  ></v-text-field>
-                </v-col>
-                <v-col cols="12" sm="6">
-                  <v-text-field
-                    v-model="passwordForm.confirmPassword"
-                    label="Confirm New Password"
-                    prepend-inner-icon="mdi-lock-check"
-                    variant="outlined"
-                    density="comfortable"
-                    type="password"
-                    :rules="[rules.required, rules.passwordMatch]"
-                    autocomplete="new-password"
-                    class="mb-4"
-                  ></v-text-field>
-                </v-col>
-              </v-row>
-
-              <!-- Minimalist Password Requirements -->
-              <div class="mb-6">
-                <p class="text-caption text-medium-emphasis mb-2">Password Requirements</p>
-                <div class="d-flex flex-wrap ga-4">
-                  <v-chip
-                    size="small"
-                    :color="passwordRequirements.length ? 'success' : 'default'"
-                    :variant="passwordRequirements.length ? 'flat' : 'outlined'"
-                  >
-                    <v-icon
-                      :icon="passwordRequirements.length ? 'mdi-check' : 'mdi-circle-outline'"
-                      start
-                      size="x-small"
-                    ></v-icon>
-                    8+ chars
-                  </v-chip>
-
-                  <v-chip
-                    size="small"
-                    :color="passwordRequirements.upperAndLower ? 'success' : 'default'"
-                    :variant="passwordRequirements.upperAndLower ? 'flat' : 'outlined'"
-                  >
-                    <v-icon
-                      :icon="passwordRequirements.upperAndLower ? 'mdi-check' : 'mdi-circle-outline'"
-                      start
-                      size="x-small"
-                    ></v-icon>
-                    A-z
-                  </v-chip>
-
-                  <v-chip
-                    size="small"
-                    :color="passwordRequirements.number ? 'success' : 'default'"
-                    :variant="passwordRequirements.number ? 'flat' : 'outlined'"
-                  >
-                    <v-icon
-                      :icon="passwordRequirements.number ? 'mdi-check' : 'mdi-circle-outline'"
-                      start
-                      size="x-small"
-                    ></v-icon>
-                    0-9
-                  </v-chip>
-
-                  <v-chip
-                    size="small"
-                    :color="passwordRequirements.special ? 'success' : 'default'"
-                    :variant="passwordRequirements.special ? 'flat' : 'outlined'"
-                  >
-                    <v-icon
-                      :icon="passwordRequirements.special ? 'mdi-check' : 'mdi-circle-outline'"
-                      start
-                      size="x-small"
-                    ></v-icon>
-                    !@#$
-                  </v-chip>
-
-                  <v-chip
-                    size="small"
-                    :color="passwordRequirements.different ? 'success' : 'default'"
-                    :variant="passwordRequirements.different ? 'flat' : 'outlined'"
-                  >
-                    <v-icon
-                      :icon="passwordRequirements.different ? 'mdi-check' : 'mdi-circle-outline'"
-                      start
-                      size="x-small"
-                    ></v-icon>
-                    New
-                  </v-chip>
-                </div>
-              </div>
-
-              <v-row class="mt-4">
-                <v-col cols="12">
-                  <v-btn
-                    type="submit"
-                    color="blue-accent-2"
-                    variant="elevated"
-                    :loading="changingPassword"
-                    :disabled="loading || !isPasswordValid || passwordForm.newPassword !== passwordForm.confirmPassword"
-                    class="mr-4"
-                  >
-                    <v-icon icon="mdi-key-change" class="mr-2"></v-icon>
-                    Update Password
-                  </v-btn>
-
-                  <v-btn
-                    variant="outlined"
-                    color="grey"
-                    :disabled="changingPassword || loading"
-                    @click="passwordForm = { newPassword: '', confirmPassword: '' }"
-                  >
-                    <v-icon icon="mdi-cancel" class="mr-2"></v-icon>
-                    Clear
-                  </v-btn>
-                </v-col>
-              </v-row>
-            </v-form>
-          </v-tabs-window-item>
-        </v-tabs-window>
+  <section class="account-settings" :class="{ 'account-settings--seller': sellerPresentation }">
+    <header class="profile-overview">
+      <v-avatar :size="sellerPresentation ? 54 : 64" color="primary" class="profile-avatar">
+        <v-img v-if="avatarUrl" :src="avatarUrl" alt="Profile photo" cover @error="avatarFailed = true" />
+        <span v-else class="profile-initials">{{ userInitials }}</span>
+      </v-avatar>
+      <div class="profile-overview-copy">
+        <p v-if="!sellerPresentation" class="settings-kicker mb-1">PROFILE OVERVIEW</p>
+        <h2>{{ sellerPresentation ? sellerDisplayName : profileName }}</h2>
+        <p v-if="savedProfile.username && (!sellerPresentation || savedProfile.username.trim().toLowerCase() !== sellerDisplayName.trim().toLowerCase())" class="profile-username">@{{ savedProfile.username }}</p>
+        <p v-else-if="!sellerPresentation" class="profile-username">Username not set</p>
+        <p class="profile-email">{{ savedProfile.email || userEmail }}</p>
       </div>
-    </v-col>
-  </v-row>
+      <div v-if="userRole !== 'Account'" class="profile-role">{{ userRole }}</div>
+    </header>
+
+    <v-tabs v-model="activeTab" class="settings-tabs" color="primary" aria-label="Account settings sections">
+      <v-tab :value="0" prepend-icon="mdi-account-outline" aria-label="Profile Information"><span class="tab-label-full">Profile Information</span><span class="tab-label-mobile">Profile</span></v-tab>
+      <v-tab :value="1" prepend-icon="mdi-shield-lock-outline">Security</v-tab>
+      <v-tab v-if="hasDeliverySettings" :value="2" prepend-icon="mdi-truck-delivery-outline" aria-label="Delivery Settings"><span class="tab-label-full">Delivery Settings</span><span class="tab-label-mobile">Delivery</span></v-tab>
+    </v-tabs>
+    <v-divider />
+
+    <v-tabs-window v-model="activeTab" class="settings-window">
+      <v-tabs-window-item :value="0">
+        <section class="settings-panel" aria-labelledby="profile-information-heading">
+          <div class="panel-heading">
+            <div>
+              <p v-if="!sellerPresentation" class="settings-kicker">PERSONAL DETAILS</p>
+              <h3 id="profile-information-heading">Profile information</h3>
+              <p>Keep your account details current. Your email address is read-only.</p>
+            </div>
+          </div>
+          <v-form class="profile-form" @submit.prevent="saveProfile">
+            <v-row dense>
+              <v-col cols="12" sm="6">
+                <v-text-field v-model="userProfile.username" label="Username" prepend-inner-icon="mdi-at" variant="outlined" density="compact" :rules="[rules.required, rules.username]" :loading="loading" autocomplete="username" />
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field v-model="userProfile.fullName" label="Full name" prepend-inner-icon="mdi-card-account-details-outline" variant="outlined" density="compact" :rules="[rules.required]" :loading="loading" autocomplete="name" />
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field v-model="userProfile.email" class="readonly-email" label="Email address" prepend-inner-icon="mdi-email-outline" variant="outlined" density="compact" type="email" readonly :rules="[rules.required, rules.email]" hint="Email cannot be changed here" persistent-hint />
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field v-model="userProfile.phone" label="Phone number" prepend-inner-icon="mdi-phone-outline" variant="outlined" density="compact" :rules="[rules.phone]" autocomplete="tel" placeholder="Enter your phone number" />
+              </v-col>
+            </v-row>
+            <div class="form-actions">
+              <v-btn type="submit" color="primary" variant="flat" :loading="savingProfile" :disabled="loading" prepend-icon="mdi-content-save-outline">Save changes</v-btn>
+              <v-btn variant="outlined" color="primary" :disabled="savingProfile || loading" prepend-icon="mdi-refresh" @click="resetProfile">Reset</v-btn>
+            </div>
+          </v-form>
+        </section>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item :value="1">
+        <section class="settings-panel" aria-labelledby="security-heading">
+          <div class="panel-heading">
+            <div>
+              <p class="settings-kicker">ACCOUNT ACCESS</p>
+              <h3 id="security-heading">Security</h3>
+              <p>Verify your current password before choosing a new one.</p>
+            </div>
+          </div>
+          <v-form ref="passwordFormRef" class="security-form" @submit.prevent="changePassword">
+            <v-row dense>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="passwordForm.currentPassword"
+                  label="Current password"
+                  prepend-inner-icon="mdi-lock-outline"
+                  variant="outlined"
+                  density="compact"
+                  :type="showCurrentPassword ? 'text' : 'password'"
+                  :append-inner-icon="showCurrentPassword ? 'mdi-eye-off' : 'mdi-eye'"
+                  :rules="[rules.required]"
+                  autocomplete="current-password"
+                  @click:append-inner="showCurrentPassword = !showCurrentPassword"
+                ></v-text-field>
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="passwordForm.newPassword"
+                  label="New password"
+                  prepend-inner-icon="mdi-lock-plus"
+                  variant="outlined"
+                  density="compact"
+                  :type="showNewPassword ? 'text' : 'password'"
+                  :append-inner-icon="showNewPassword ? 'mdi-eye-off' : 'mdi-eye'"
+                  :rules="[rules.required, rules.password]"
+                  autocomplete="new-password"
+                  @click:append-inner="showNewPassword = !showNewPassword"
+                ></v-text-field>
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="passwordForm.confirmPassword"
+                  label="Confirm new password"
+                  prepend-inner-icon="mdi-lock-check"
+                  variant="outlined"
+                  density="compact"
+                  :type="showConfirmPassword ? 'text' : 'password'"
+                  :append-inner-icon="showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'"
+                  :rules="[rules.required, rules.passwordMatch]"
+                  autocomplete="new-password"
+                  @click:append-inner="showConfirmPassword = !showConfirmPassword"
+                ></v-text-field>
+              </v-col>
+            </v-row>
+
+            <div class="password-requirements">
+              <p class="text-caption text-medium-emphasis mb-2">Password requirements</p>
+              <div class="d-flex flex-wrap ga-2">
+                <v-chip size="small" :color="passwordRequirements.length ? 'success' : 'default'" :variant="passwordRequirements.length ? 'flat' : 'outlined'">
+                  <v-icon :icon="passwordRequirements.length ? 'mdi-check' : 'mdi-circle-outline'" start size="x-small"></v-icon>
+                  8+ chars
+                </v-chip>
+                <v-chip size="small" :color="passwordRequirements.upperAndLower ? 'success' : 'default'" :variant="passwordRequirements.upperAndLower ? 'flat' : 'outlined'">
+                  <v-icon :icon="passwordRequirements.upperAndLower ? 'mdi-check' : 'mdi-circle-outline'" start size="x-small"></v-icon>
+                  A-z
+                </v-chip>
+                <v-chip size="small" :color="passwordRequirements.number ? 'success' : 'default'" :variant="passwordRequirements.number ? 'flat' : 'outlined'">
+                  <v-icon :icon="passwordRequirements.number ? 'mdi-check' : 'mdi-circle-outline'" start size="x-small"></v-icon>
+                  0-9
+                </v-chip>
+                <v-chip size="small" :color="passwordRequirements.special ? 'success' : 'default'" :variant="passwordRequirements.special ? 'flat' : 'outlined'">
+                  <v-icon :icon="passwordRequirements.special ? 'mdi-check' : 'mdi-circle-outline'" start size="x-small"></v-icon>
+                  !@#$
+                </v-chip>
+                <v-chip size="small" :color="passwordRequirements.different ? 'success' : 'default'" :variant="passwordRequirements.different ? 'flat' : 'outlined'">
+                  <v-icon :icon="passwordRequirements.different ? 'mdi-check' : 'mdi-circle-outline'" start size="x-small"></v-icon>
+                  New
+                </v-chip>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <v-btn
+                type="submit"
+                color="primary"
+                variant="flat"
+                :loading="changingPassword"
+                :disabled="loading || !isPasswordValid || passwordForm.newPassword !== passwordForm.confirmPassword"
+                prepend-icon="mdi-key-change"
+              >
+                Update password
+              </v-btn>
+              <v-btn variant="outlined" color="primary" :disabled="changingPassword || loading" prepend-icon="mdi-cancel" @click="clearPasswordForm">
+                Clear
+              </v-btn>
+            </div>
+          </v-form>
+        </section>
+      </v-tabs-window-item>
+      <v-tabs-window-item v-if="hasDeliverySettings" :value="2">
+        <section class="settings-panel delivery-panel" aria-labelledby="delivery-settings-heading">
+          <slot name="delivery" />
+        </section>
+      </v-tabs-window-item>
+    </v-tabs-window>
+  </section>
 </template>
+
+<style scoped>
+.account-settings {
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-theme-on-surface), .14);
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+}
+.profile-overview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), .12);
+  background: rgb(var(--v-theme-surface-variant));
+}
+.profile-avatar { flex: none; }
+.profile-initials { color: rgb(var(--v-theme-on-primary)); font-size: 22px; font-weight: 800; letter-spacing: .02em; }
+.profile-overview-copy { flex: 1; min-width: 0; }
+.settings-kicker {
+  margin: 0;
+  color: rgb(var(--v-theme-primary));
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.profile-overview h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 400 26px/1.2 Georgia, serif;
+}
+.profile-username, .profile-email {
+  margin: 2px 0 0;
+  color: rgb(var(--v-theme-on-surface-variant));
+  font-size: 13px;
+}
+.profile-role {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid rgba(var(--v-theme-primary), .42);
+  color: rgb(var(--v-theme-primary));
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-settings--seller .profile-overview { padding-block: 11px; }
+.account-settings--seller .profile-overview h2 { font-size: 22px; font-family: inherit; font-weight: 700; line-height: 1.25; }
+.settings-tabs { padding-inline: 12px; }
+.settings-tabs :deep(.v-tab) { min-height: 48px; text-transform: none; letter-spacing: 0; }
+.tab-label-mobile { display: none; }
+.settings-window { min-width: 0; }
+.settings-panel { padding: 18px 20px 20px; }
+.panel-heading { display: flex; justify-content: space-between; margin-bottom: 12px; }
+.panel-heading h3 { margin: 2px 0 4px; font: 400 24px/1.2 Georgia, serif; }
+.panel-heading p:last-child { margin: 0; color: rgb(var(--v-theme-on-surface-variant)); font-size: 13px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.account-settings :deep(.v-field) { border-radius: 3px; }
+.account-settings :deep(.v-btn) { min-height: 44px; text-transform: none; letter-spacing: 0; }
+.readonly-email :deep(.v-field) { background: rgba(var(--v-theme-on-surface), .035); }
+.readonly-email :deep(input) { color: rgb(var(--v-theme-on-surface-variant)); opacity: 1; }
+.password-requirements { margin-top: 4px; }
+.security-form .form-actions { margin-top: 14px; }
+.delivery-panel { padding: 0; }
+.delivery-panel :deep(.delivery-settings) { max-width: none; border: 0; padding: 0 !important; }
+@media (max-width: 600px) {
+  .profile-overview { align-items: center; gap: 12px; padding: 13px 15px; }
+  .profile-overview h2 { font-size: 22px; }
+  .profile-role { padding: 4px 6px; font-size: 11px; }
+  .settings-tabs { padding-inline: 0; }
+  .settings-tabs :deep(.v-tab) { min-width: 0; flex: 1 1 0; padding-inline: 6px; font-size: 11px; }
+  .settings-tabs :deep(.v-tab__prepend) { margin-inline-end: 4px; }
+  .tab-label-full { display: none; }
+  .tab-label-mobile { display: inline; }
+  .settings-panel { padding: 16px 15px; }
+}
+</style>

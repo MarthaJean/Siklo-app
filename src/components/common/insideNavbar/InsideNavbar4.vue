@@ -84,16 +84,8 @@ const themeTooltip = computed(() => {
 });
 const cartCount = computed(() => cartStore.itemCount);
 const navigationGroups = computed(() => getFilteredNavigationGroups());
-const homeRoute = computed(() =>
-  getHomeRouteForRole(
-    authStore.userData?.role_id || authStore.userData?.user_metadata?.role,
-  ),
-);
-const isSellerRole = computed(
-  () =>
-    (authStore.userData?.role_id || authStore.userData?.user_metadata?.role) ===
-    2,
-);
+const homeRoute = computed(() => getHomeRouteForRole(authStore.roleId));
+const isSellerRole = computed(() => authStore.roleId === 2);
 
 function toggleTheme() {
   handleToggleTheme();

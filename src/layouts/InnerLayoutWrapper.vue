@@ -1,12 +1,29 @@
 <script lang="ts" setup>
 import { computed, onMounted } from "vue";
+import { useDisplay } from "vuetify";
+import { useRoute } from "vue-router";
 import { useLandingController } from "@/controller/landingController";
+import { useNavigationDrawer } from "@/composables/useNavigationDrawer";
+import { useUserPermissions } from "@/composables/useUserPermissions";
 import Sidebar1 from "@/components/common/sideBar/Sidebar.vue";
+import SellerTermsDialog from "@/pages/seller/SellerTermsDialog.vue";
+import NotificationBell from "@/components/notifications/NotificationBell.vue";
+import { ROLE_ADMIN, ROLE_BUYER, ROLE_SELLER } from "@/utils/auth";
 
+const { smAndDown } = useDisplay();
 const { data, fetchLandingData } = useLandingController();
+const { toggleDrawer } = useNavigationDrawer();
+const { userRoleId } = useUserPermissions();
+const route = useRoute();
+const isBuyer = computed(() => userRoleId.value === ROLE_BUYER);
+const isSeller = computed(() => userRoleId.value === ROLE_SELLER);
+const isAdmin = computed(() => userRoleId.value === ROLE_ADMIN);
+const isBuyerHome = computed(() => isBuyer.value && (route.path === "/home" || route.path === "/account/home"));
+const isChat = computed(() => route.path === "/chat");
 
 const footerConfig = computed(() => data.value?.ui?.footer);
 const currentYear = computed(() => new Date().getFullYear());
+const showMobileBar = computed(() => smAndDown.value && Boolean(userRoleId.value));
 
 function openLink(url: string) {
   window.open(url, "_blank", "noopener,noreferrer");
@@ -19,47 +36,60 @@ onMounted(async () => {
 
 <template>
   <v-app>
-    <!-- Left Sidebar - Takes full left side -->
     <Sidebar1 :version="data?.version" />
+    <SellerTermsDialog />
 
-    <!-- Dynamic Navbar Selection - Positioned to the right of sidebar -->
-    <InsideNavbar1
-      v-if="data?.ui?.navbarComponent === '1'"
-      :config="data?.ui"
-      class="navbar-with-sidebar"
-    />
+    <v-app-bar
+      v-if="showMobileBar"
+      app
+      height="56"
+      flat
+      color="surface"
+      class="mobile-nav-bar"
+    >
+      <template #prepend>
+        <v-btn
+          icon="mdi-menu"
+          variant="text"
+          aria-label="Open navigation menu"
+          @click="toggleDrawer"
+        />
+      </template>
 
-    <InsideNavbar2
-      v-else-if="data?.ui?.navbarComponent === '2'"
-      :config="data?.ui"
-      class="navbar-with-sidebar"
-    />
+      <div class="d-flex align-center ms-1">
+        <v-img
+          src="/assets/siklo-wordmark.png"
+          alt="Siklo logo"
+          width="72"
+          height="32"
+          contain
+        />
+        <span class="text-subtitle-2 font-weight-semibold ms-2">
+          Siklo Marketplace
+        </span>
+      </div>
 
-    <InsideNavbar3
-      v-else-if="data?.ui?.navbarComponent === '3'"
-      :config="data?.ui"
-      class="navbar-with-sidebar"
-    />
+      <template #append>
+        <NotificationBell />
+      </template>
+    </v-app-bar>
 
-    <InsideNavbar4
-      v-else-if="data?.ui?.navbarComponent === '4'"
-      :config="data?.ui"
-      class="navbar-with-sidebar"
-    />
-
-    <v-main class="main-with-sidebar">
+    <v-main class="main-with-sidebar" :class="{ 'chat-main': isChat }">
       <slot name="content">
         <router-view />
       </slot>
     </v-main>
 
-    <OuterFooter v-if="data?.ui?.footerComponent === '1'" :config="data?.ui" />
+    <v-footer v-if="(isBuyer && !isBuyerHome && !isChat) || (isSeller && !isChat) || isAdmin" app color="surface" :class="isSeller ? 'seller-footer' : 'buyer-footer'">
+      <span>Siklo · Turning farm waste into value</span>
+    </v-footer>
+    <OuterFooter v-else-if="data?.ui?.footerComponent === '1' && !isBuyerHome && !isChat" :config="data?.ui" />
     <v-footer
-      v-else-if="data?.ui?.footerComponent === '2' && footerConfig"
+      v-else-if="data?.ui?.footerComponent === '2' && footerConfig && !isBuyerHome && !isChat"
       app
       density="compact"
-      :color="footerConfig.color"
-      class="text-white"
+      color="surface-light"
+      class="authenticated-footer"
     >
       <v-container class="py-2">
         <v-row align="center" class="text-caption">
@@ -98,33 +128,33 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-/* Navbar positioning - push to the right of sidebar */
-.navbar-with-sidebar {
-  margin-left: 280px; /* Match sidebar width */
-  width: calc(100% - 280px); /* Adjust width to account for sidebar */
+.authenticated-footer {
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  color: rgb(var(--v-theme-on-surface)) !important;
 }
-
-/* Main content positioning */
-.main-with-sidebar {
-  padding-left: 280px; /* Match sidebar width */
-  padding-top: 64px; /* Account for navbar height */
+.authenticated-footer :deep(.text-grey-lighten-1) {
+  color: rgb(var(--v-theme-on-surface-variant)) !important;
 }
-
-/* Responsive behavior for small screens */
-@media (max-width: 960px) {
-  .navbar-with-sidebar {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  .main-with-sidebar {
-    padding-left: 0;
-    padding-top: 64px; /* Keep top padding for mobile navbar */
-  }
-}
-
-/* Ensure proper spacing and layout */
 .v-app {
   position: relative;
+  background: rgb(var(--v-theme-background));
+  color: rgb(var(--v-theme-on-background));
 }
+
+:deep(.main-with-sidebar) {
+  background: rgb(var(--v-theme-background));
+}
+.chat-main { min-height: 0 !important; overflow: hidden; }
+
+:deep(.sidebar-full-height) {
+  border-right: 1px solid rgba(var(--v-theme-on-surface), 0.12) !important;
+  background: rgb(var(--v-theme-surface)) !important;
+}
+
+.mobile-nav-bar {
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12) !important;
+}
+.mobile-nav-bar.v-theme--dark :deep(.v-img img) { filter: brightness(0) invert(.94) sepia(.08); }
+.buyer-footer { min-height: 42px; justify-content: center; border-top: 1px solid rgba(var(--v-theme-on-surface), .12); color: rgb(var(--v-theme-on-surface-variant)); font-size: 11px; }
+.seller-footer { min-height: 42px; justify-content: center; border-top: 1px solid rgba(var(--v-theme-on-surface), .12); color: rgb(var(--v-theme-on-surface-variant)); font-size: 11px; }
 </style>

@@ -1,85 +1,60 @@
 <template>
-  <v-card-title class="text-center py-6">
-    <v-img
-      src="/assets/logo.png"
-      alt="Siklo"
-      height="200"
-      cover
-      class="mx-auto mb-3"
-    />
-    <div class="text-h5">Sign In</div>
-  </v-card-title>
+  <v-form ref="formRef" v-model="formValid" @submit.prevent="handleLogin">
+    <div class="auth-inputs login-inputs">
+      <v-text-field
+        v-model="loginForm.email"
+        label="Email"
+        type="email"
+        autocomplete="email"
+        name="email"
+        :spellcheck="false"
+        autocapitalize="none"
+        hide-details="auto"
+        variant="outlined"
+        density="comfortable"
+        :rules="[requiredValidator, emailValidator]"
+        :error-messages="errors.email"
+        prepend-inner-icon="mdi-email"
+      />
 
-  <v-card-text class="px-6 pb-6">
-    <v-form ref="formRef" v-model="formValid" @submit.prevent="handleLogin">
-      <v-container class="pa-0">
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-text-field
-              v-model="loginForm.email"
-              label="Email"
-              type="email"
-              variant="outlined"
-              density="comfortable"
-              :rules="[requiredValidator, emailValidator]"
-              :error-messages="errors.email"
-              prepend-inner-icon="mdi-email"
-              class="mb-4"
-            />
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-text-field
-              v-model="loginForm.password"
-              :label="passwordLabel"
-              :type="showPassword ? 'text' : 'password'"
-              variant="outlined"
-              density="comfortable"
-              :rules="[requiredValidator]"
-              :error-messages="errors.password"
-              prepend-inner-icon="mdi-lock"
-              :append-inner-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
-              @click:append-inner="showPassword = !showPassword"
-              class="mb-6"
-            />
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-btn
-              type="submit"
-              color="on-primary"
-              variant="elevated"
-              size="large"
-              block
-              :loading="isLoading"
-              :disabled="!formValid || isLoading"
-              class="mb-4"
-            >
-              Sign In
-            </v-btn>
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12" class="text-center">
-            <span class="text-body-2"> Don't have an account? </span>
-            <v-btn
-              variant="text"
-              size="small"
-              class="ml-1"
-              @click="$emit('switch-to-register')"
-            >
-              Sign Up
-            </v-btn>
-          </v-col>
-        </v-row>
-      </v-container>
-    </v-form>
-  </v-card-text>
+      <v-text-field
+        v-model="loginForm.password"
+        :label="passwordLabel"
+        :type="showPassword ? 'text' : 'password'"
+        autocomplete="current-password"
+        name="password"
+        hide-details="auto"
+        variant="outlined"
+        density="comfortable"
+        :rules="[requiredValidator]"
+        :error-messages="errors.password"
+        prepend-inner-icon="mdi-lock"
+      >
+        <template #append-inner>
+          <button
+            type="button"
+            class="password-toggle"
+            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+            :aria-pressed="showPassword"
+            @click="showPassword = !showPassword"
+          >
+            <v-icon size="21" aria-hidden="true">{{ showPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
+          </button>
+        </template>
+      </v-text-field>
+    </div>
+    <router-link class="auth-recovery" to="/auth/recovery">Forgot password?</router-link>
+    <v-btn
+      type="submit"
+      class="auth-submit"
+      variant="flat"
+      block
+      :loading="isLoading"
+      :disabled="!formValid || isLoading"
+    >
+      Sign in
+    </v-btn>
+  </v-form>
 </template>
 
 <script setup lang="ts">
@@ -93,11 +68,6 @@ import { useAuthUserStore } from "@/stores/authUser";
 import { useToast } from "vue-toastification";
 import { useRouter } from "vue-router";
 import { getHomeRouteForRole } from "@/utils/navigation";
-
-// Emits
-defineEmits<{
-  "switch-to-register": [];
-}>();
 
 // Composables
 const authStore = useAuthUserStore();
@@ -155,9 +125,12 @@ const handleLogin = async () => {
         errors.password = errorMessage;
       }
     } else {
-      toast.success("Login successful!");
-      const roleId = result.user?.user_metadata?.role;
-      await router.push(getHomeRouteForRole(roleId));
+      if (!result.roleId) {
+        await router.push("/auth/complete");
+      } else {
+        toast.success("Login successful!");
+        await router.push(getHomeRouteForRole(result.roleId));
+      }
       await resetForm();
     }
   } catch (error: any) {

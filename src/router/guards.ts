@@ -1,6 +1,12 @@
-import { useToast } from "vue-toastification";
 import { useAuthUserStore } from "@/stores/authUser";
-import { useUserPagesStore } from "@/stores/pages";
+import { supabase } from "@/lib/supabase";
+import {
+  getRoleIdFromUser,
+  hasRoleAccess,
+  ROLE_ADMIN,
+  ROLE_SELLER,
+  SELLER_ROLES,
+} from "@/utils/auth";
 import { getHomeRouteForRole } from "@/utils/navigation";
 import type {
   RouteLocationNormalized,
@@ -8,8 +14,35 @@ import type {
   Router,
 } from "vue-router";
 
+const PUBLIC_PAGES = new Set(["/", "/auth"]);
+const BASE_AUTHENTICATED_ROUTES = new Set([
+  "/home",
+  "/search",
+  "/cart",
+  "/orders",
+  "/chat",
+  "/account/settings",
+]);
+const BUYER_ONLY_ROUTES = new Set(["/home", "/search", "/cart", "/orders"]);
+
+const isBuyerOnlyRoute = (path: string) =>
+  BUYER_ONLY_ROUTES.has(path) || path.startsWith("/checkout");
+
+const resolveRoleId = async (): Promise<number | null> => {
+  const authStore = useAuthUserStore();
+  let roleId = authStore.roleId;
+
+  if (!roleId) {
+    const currentUserResult = await authStore.getCurrentUser();
+    roleId = getRoleIdFromUser(currentUserResult.user);
+  }
+
+  return roleId;
+};
+
 /**
- * Authentication and role-based page access guard
+ * Authentication and role-based access guard.
+ * Authorization roles are read only from app_metadata, never user_metadata.
  */
 export const authGuard = async (
   to: RouteLocationNormalized,
@@ -17,104 +50,117 @@ export const authGuard = async (
   next: NavigationGuardNext,
 ) => {
   const isLoggedIn = localStorage.getItem("access_token") !== null;
-  const publicPages = ["/", "/auth"];
-  const toast = useToast();
 
-  // If user is not authenticated and trying to access protected page
   if (to.meta.requiresAuth && !isLoggedIn) {
-    /* toast.error("Authentication is required to access this page."); */
-    return next("/auth");
+    return next({
+      path: "/auth",
+      query: { redirect: to.fullPath },
+    });
   }
 
-  // If user is authenticated and trying to access public/auth pages, redirect to dashboard
-  if (isLoggedIn && publicPages.includes(to.path)) {
-    /*  toast.info("You are already logged in. Redirecting to home."); */
-    const authStore = useAuthUserStore();
-    let roleId =
-      authStore.userData?.role_id || authStore.userData?.user_metadata?.role;
+  if (!isLoggedIn) {
+    return next();
+  }
 
-    if (!roleId) {
-      const currentUserResult = await authStore.getCurrentUser();
-      roleId = currentUserResult.user?.user_metadata?.role;
+  const roleId = await resolveRoleId();
+  const hasValidSession = localStorage.getItem("access_token") !== null;
+
+  if (!hasValidSession) {
+    if (to.meta.requiresAuth) {
+      return next({
+        path: "/auth",
+        query: { redirect: to.fullPath },
+      });
     }
+    return next();
+  }
 
+  if (PUBLIC_PAGES.has(to.path)) {
+    return next(roleId ? getHomeRouteForRole(roleId) : "/auth/complete");
+  }
+
+  // Recovery links establish a short-lived Auth session before password setup.
+  if (to.path === "/auth/recovery") {
+    return next();
+  }
+
+  // OAuth callback must establish its session before marketplace role checks.
+  if (to.path === "/auth/complete") {
+    return next();
+  }
+
+  if (to.path === "/account/home") {
     return next(getHomeRouteForRole(roleId));
   }
 
-  // Redirect legacy home to role-based home
-  if (isLoggedIn && to.path === "/account/home") {
-    const authStore = useAuthUserStore();
-    let roleId =
-      authStore.userData?.role_id || authStore.userData?.user_metadata?.role;
+  if (to.path === "/forbidden") {
+    return next();
+  }
 
-    if (!roleId) {
-      const currentUserResult = await authStore.getCurrentUser();
-      roleId = currentUserResult.user?.user_metadata?.role;
-    }
+  if (!roleId) {
+    return next("/auth/complete");
+  }
 
+  if (roleId === ROLE_SELLER && isBuyerOnlyRoute(to.path)) {
     return next(getHomeRouteForRole(roleId));
   }
 
-  // Check role-based page access for authenticated users on protected routes
+  if (roleId === ROLE_ADMIN && isBuyerOnlyRoute(to.path)) {
+    return next(getHomeRouteForRole(roleId));
+  }
+
+  const requiredRoles = to.meta.requiredRoles as number[] | undefined;
+  if (requiredRoles && !hasRoleAccess(roleId, requiredRoles)) {
+    return next("/forbidden");
+  }
+
+  if (to.meta.requiresSeller && !hasRoleAccess(roleId, SELLER_ROLES)) {
+    return next("/forbidden");
+  }
+
+  if (to.meta.requiresSeller) {
+    return next();
+  }
+
+  if (to.meta.requiredRoles) {
+    return next();
+  }
+
   if (
-    isLoggedIn &&
-    to.meta.requiresAuth &&
-    !to.path.startsWith("/account/") &&
-    !to.meta.authPublic
+    to.meta.authPublic ||
+    BASE_AUTHENTICATED_ROUTES.has(to.path) ||
+    to.path.startsWith("/account/")
   ) {
-    try {
-      const authStore = useAuthUserStore();
-      const pagesStore = useUserPagesStore();
-
-      // Get current user data to access role ID from metadata
-      const currentUserResult = await authStore.getCurrentUser();
-
-      if (currentUserResult.user) {
-        const userRoleId = currentUserResult.user.user_metadata?.role;
-
-        if (userRoleId) {
-          console.log("Checking page access for role ID:", userRoleId);
-          console.log("Requested path:", to.path);
-
-          // Fetch pages accessible by this role
-          const rolePages = await pagesStore.fetchRolePagesByRoleId(userRoleId);
-
-          if (rolePages && rolePages.length > 0) {
-            // Check if the current path is in the allowed pages
-            const allowedPages = rolePages
-              .map((rolePage) => rolePage.pages)
-              .filter(Boolean);
-            const isPageAllowed = allowedPages.includes(to.path);
-
-            console.log("Allowed pages for role:", allowedPages);
-            console.log("Is page allowed:", isPageAllowed);
-
-            if (!isPageAllowed) {
-              console.log(
-                "Access denied for path:",
-                to.path,
-                "Role ID:",
-                userRoleId,
-              );
-              return next("/forbidden"); // Redirect to forbidden page if access denied
-            }
-          } else {
-            // No pages defined for this role - redirect to forbidden page
-            console.log("No pages configured for role ID:", userRoleId);
-            return next("/forbidden");
-          }
-        } else {
-          console.log("No role ID found in user metadata");
-          // If no role ID, allow access but log the issue
-        }
-      }
-    } catch (error) {
-      console.error("Error checking role-based page access:", error);
-      // Continue with navigation if there's an error to avoid blocking the user
-    }
+    return next();
   }
 
-  next();
+  try {
+    const allowedPages = await fetchRolePagesForUser(roleId);
+
+    if (allowedPages.includes(to.path)) {
+      return next();
+    }
+
+    return next("/forbidden");
+  } catch (error) {
+    console.error("Error checking role-based page access:", error);
+    return next("/forbidden");
+  }
+};
+
+const fetchRolePagesForUser = async (roleId: number): Promise<string[]> => {
+  const { data, error } = await supabase
+    .from("role_pages")
+    .select("pages")
+    .eq("role_id", roleId);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? [])
+    .map((rolePage) => rolePage.pages)
+    .filter((page): page is string => typeof page === "string");
 };
 
 /**

@@ -1,143 +1,151 @@
 <template>
-  <v-card-title class="text-h5 text-center py-6"> Create Account </v-card-title>
+  <v-form ref="formRef" v-model="formValid" @submit.prevent="handleRegister">
+    <div class="auth-inputs register-inputs">
+      <v-text-field
+        v-model="registerForm.username"
+        label="Username"
+        autocomplete="username"
+        name="username"
+        :spellcheck="false"
+        autocapitalize="none"
+        hide-details="auto"
+        variant="outlined"
+        density="comfortable"
+        :rules="[requiredValidator, usernameValidator]"
+        :error-messages="errors.username"
+        prepend-inner-icon="mdi-account"
+        hint="3 to 20 letters, digits, dots, hyphens or underscores."
+        persistent-hint
+      />
 
-  <v-card-text class="px-6 pb-6">
-    <v-form ref="formRef" v-model="formValid" @submit.prevent="handleRegister">
-      <v-container class="pa-0">
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-text-field
-              v-model="registerForm.username"
-              label="Username"
-              variant="outlined"
-              density="comfortable"
-              :rules="[requiredValidator, usernameValidator]"
-              :error-messages="errors.username"
-              prepend-inner-icon="mdi-account"
-              class="mb-4"
-              hint="3-20 characters, letters, numbers, dots, hyphens, underscores"
-              persistent-hint
+      <v-text-field
+        v-model="registerForm.email"
+        label="Email"
+        type="email"
+        autocomplete="email"
+        name="email"
+        :spellcheck="false"
+        autocapitalize="none"
+        hide-details="auto"
+        variant="outlined"
+        density="comfortable"
+        :rules="[requiredValidator, emailValidator]"
+        :error-messages="errors.email"
+        prepend-inner-icon="mdi-email"
+      />
+
+      <fieldset class="user-type-field">
+        <legend>Choose your account type</legend>
+        <div class="user-type-grid">
+          <label
+            v-for="option in userTypeOptions"
+            :key="option.value"
+            class="user-type-card"
+            :class="{ 'is-selected': registerForm.userType === option.value }"
+          >
+            <input
+              v-model="registerForm.userType"
+              type="radio"
+              name="userType"
+              :value="option.value"
+              :aria-describedby="`${option.value}-description`"
             />
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-text-field
-              v-model="registerForm.email"
-              label="Email"
-              type="email"
-              variant="outlined"
-              density="comfortable"
-              :rules="[requiredValidator, emailValidator]"
-              :error-messages="errors.email"
-              prepend-inner-icon="mdi-email"
-              class="mb-4"
-            />
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-select
-              v-model="registerForm.role"
-              label="Role"
-              variant="outlined"
-              density="comfortable"
-              :items="roleOptions"
-              :rules="[requiredValidator]"
-              :error-messages="errors.role"
-              prepend-inner-icon="mdi-account-group"
-              class="mb-4"
-              hint="Select your role in the organization"
-              persistent-hint
-              :loading="rolesStore.loading"
-              :disabled="rolesStore.loading"
-            />
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-text-field
-              v-model="registerForm.password"
-              label="Password"
-              :type="showPassword ? 'text' : 'password'"
-              variant="outlined"
-              density="comfortable"
-              :rules="[requiredValidator, passwordValidator]"
-              :error-messages="errors.password"
-              prepend-inner-icon="mdi-lock"
-              :append-inner-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'"
-              @click:append-inner="showPassword = !showPassword"
-              class="mb-4"
-              hint="At least 8 characters with uppercase, lowercase, number, and special character"
-              persistent-hint
-            />
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-text-field
-              v-model="registerForm.confirmPassword"
-              label="Confirm Password"
-              :type="showConfirmPassword ? 'text' : 'password'"
-              variant="outlined"
-              density="comfortable"
-              :rules="[
-                requiredValidator,
-                (v) => confirmedValidator(v, registerForm.password),
-              ]"
-              :error-messages="errors.confirmPassword"
-              prepend-inner-icon="mdi-lock-check"
-              :append-inner-icon="
-                showConfirmPassword ? 'mdi-eye' : 'mdi-eye-off'
-              "
-              @click:append-inner="showConfirmPassword = !showConfirmPassword"
-              class="mb-6"
-            />
-          </v-col>
-        </v-row>
-
-        <v-row no-gutters>
-          <v-col cols="12">
-            <v-btn
-              type="submit"
-              color="on-primary"
-              variant="elevated"
-              size="large"
-              block
-              :loading="isLoading"
-              :disabled="!formValid || isLoading"
-              class="mb-4"
+            <v-icon class="user-type-icon" size="30" aria-hidden="true">
+              {{ option.icon }}
+            </v-icon>
+            <span class="user-type-copy">
+              <strong>{{ option.label }}</strong>
+              <span :id="`${option.value}-description`">{{ option.description }}</span>
+            </span>
+            <v-icon
+              v-if="registerForm.userType === option.value"
+              class="user-type-check"
+              size="20"
+              aria-hidden="true"
             >
-              Create Account
-            </v-btn>
-          </v-col>
-        </v-row>
+              mdi-check-circle
+            </v-icon>
+          </label>
+        </div>
+        <p v-if="errors.userType" class="user-type-error">{{ errors.userType }}</p>
+      </fieldset>
 
-        <v-row no-gutters>
-          <v-col cols="12" class="text-center">
-            <span class="text-body-2"> Already have an account? </span>
-            <v-btn
-              variant="text"
-              color="light"
-              size="small"
-              class="ml-1"
-              @click="$emit('switch-to-login')"
-            >
-              Sign In
-            </v-btn>
-          </v-col>
-        </v-row>
-      </v-container>
-    </v-form>
-  </v-card-text>
+      <v-text-field
+        v-model="registerForm.password"
+        label="Password"
+        :type="showPassword ? 'text' : 'password'"
+        autocomplete="new-password"
+        name="password"
+        hide-details="auto"
+        variant="outlined"
+        density="comfortable"
+        :rules="[requiredValidator, passwordValidator]"
+        :error-messages="errors.password"
+        prepend-inner-icon="mdi-lock"
+        hint="8+ characters with uppercase, lowercase, a number and a symbol (! @ # $ % &amp; * ( ))."
+        persistent-hint
+      >
+        <template #append-inner>
+          <button
+            type="button"
+            class="password-toggle"
+            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+            :aria-pressed="showPassword"
+            @click="showPassword = !showPassword"
+          >
+            <v-icon size="21" aria-hidden="true">{{ showPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
+          </button>
+        </template>
+      </v-text-field>
+
+      <v-text-field
+        v-model="registerForm.confirmPassword"
+        label="Confirm Password"
+        :type="showConfirmPassword ? 'text' : 'password'"
+        autocomplete="new-password"
+        name="confirmPassword"
+        hide-details="auto"
+        variant="outlined"
+        density="comfortable"
+        :rules="[
+          requiredValidator,
+          (v) => confirmedValidator(v, registerForm.password),
+        ]"
+        :error-messages="errors.confirmPassword"
+        prepend-inner-icon="mdi-shield-check"
+      >
+        <template #append-inner>
+          <button
+            type="button"
+            class="password-toggle"
+            :aria-label="showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'"
+            :aria-pressed="showConfirmPassword"
+            @click="showConfirmPassword = !showConfirmPassword"
+          >
+            <v-icon size="21" aria-hidden="true">{{ showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
+          </button>
+        </template>
+      </v-text-field>
+    </div>
+    <v-btn
+      type="submit"
+      class="auth-submit"
+      variant="flat"
+      block
+      :loading="isLoading"
+      :disabled="!formValid || isLoading"
+    >
+      Create account
+    </v-btn>
+    <p class="auth-switch">
+      Already have an account?
+      <button type="button" @click="$emit('switch-to-login')">Sign in</button>
+    </p>
+  </v-form>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed } from "vue";
 import {
   requiredValidator,
   emailValidator,
@@ -147,7 +155,6 @@ import {
   getErrorMessage,
 } from "@/lib/validator";
 import { useAuthUserStore } from "@/stores/authUser";
-import { useUserRolesStore } from "@/stores/roles";
 import { useToast } from "vue-toastification";
 import { useRouter } from "vue-router";
 
@@ -158,7 +165,6 @@ const emit = defineEmits<{
 
 // Composables
 const authStore = useAuthUserStore();
-const rolesStore = useUserRolesStore();
 const toast = useToast();
 const router = useRouter();
 
@@ -176,24 +182,31 @@ const isLoading = computed(() => loading.value || authStore.loading);
 const registerForm = reactive({
   username: "",
   email: "",
-  role: undefined as number | undefined,
+  userType: undefined as "buyer" | "seller" | undefined,
   password: "",
   confirmPassword: "",
 });
 
-// Computed properties for role options
-const roleOptions = computed(() => {
-  return rolesStore.roles.map((role) => ({
-    title: role.title || "Untitled Role",
-    value: role.id,
-  }));
-});
+const userTypeOptions = [
+  {
+    value: "buyer" as const,
+    label: "Buyer",
+    description: "Find and purchase reusable materials.",
+    icon: "mdi-shopping",
+  },
+  {
+    value: "seller" as const,
+    label: "Seller",
+    description: "List and sell reusable materials.",
+    icon: "mdi-storefront",
+  },
+];
 
 // Error handling
 const errors = reactive({
   username: "",
   email: "",
-  role: "",
+  userType: "",
   password: "",
   confirmPassword: "",
 });
@@ -202,7 +215,7 @@ const errors = reactive({
 const clearErrors = () => {
   errors.username = "";
   errors.email = "";
-  errors.role = "";
+  errors.userType = "";
   errors.password = "";
   errors.confirmPassword = "";
 };
@@ -213,8 +226,9 @@ const handleRegister = async () => {
     return;
   }
 
-  if (!registerForm.role) {
-    toast.error("Please select a role");
+  if (!registerForm.userType) {
+    errors.userType = "Please select a user type";
+    toast.error("Please select a user type");
     return;
   }
 
@@ -231,7 +245,7 @@ const handleRegister = async () => {
       registerForm.email,
       registerForm.password,
       registerForm.username,
-      registerForm.role,
+      registerForm.userType,
     );
 
     if (result.error) {
@@ -246,12 +260,16 @@ const handleRegister = async () => {
       } else if (errorMessage.toLowerCase().includes("password")) {
         errors.password = errorMessage;
       } else if (errorMessage.toLowerCase().includes("role")) {
-        errors.role = errorMessage;
+        errors.userType = errorMessage;
       }
     } else {
-      toast.success(
-        "Account created successfully! Please check your email to verify your account.",
-      );
+      if (result.data?.requiresEmailConfirmation) {
+        toast.success(
+          "Registration request received. If this address requires verification, check your inbox and spam folder for the confirmation link.",
+        );
+      } else {
+        toast.success("Account created successfully. You can now sign in.");
+      }
       resetForm();
       // Switch back to login form after successful registration
       emit("switch-to-login");
@@ -267,17 +285,12 @@ const handleRegister = async () => {
 const resetForm = () => {
   registerForm.username = "";
   registerForm.email = "";
-  registerForm.role = undefined;
+  registerForm.userType = undefined;
   registerForm.password = "";
   registerForm.confirmPassword = "";
   clearErrors();
   formRef.value?.resetValidation();
 };
-
-// Load roles on component mount
-onMounted(async () => {
-  await rolesStore.fetchRoles();
-});
 
 // Expose methods for parent component
 defineExpose({

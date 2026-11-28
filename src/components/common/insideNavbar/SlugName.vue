@@ -1,16 +1,44 @@
 <script lang="ts" setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useAuthUserStore } from '@/stores/authUser'
 import { createDisplaySlugName, getEmailInitials, getRoleText, getRoleColor } from '@/utils/helpers'
 
+const props = withDefaults(
+  defineProps<{ variant?: 'avatar' | 'account' }>(),
+  { variant: 'avatar' },
+)
+
 const authStore = useAuthUserStore()
 
-// Dropdown menu state
-const menu = ref(false)
+  // Dropdown menu state
+  const menu = ref(false)
+  const activatorEl = ref<HTMLElement | null>(null)
+  const accountMenuWidth = ref<number | undefined>(undefined)
+
+  const isAccount = computed(() => props.variant === 'account')
+  watch(
+    menu,
+    () => {
+      if (menu.value) {
+        nextTick(() => measureAccountMenuWidth())
+      } else {
+        accountMenuWidth.value = undefined
+      }
+    },
+  )
+
+  function measureAccountMenuWidth() {
+    if (!isAccount.value) return
+    const width = activatorEl.value?.offsetWidth
+    if (width) {
+      accountMenuWidth.value = width
+    }
+  }
 
 // Computed properties for user data
 const userEmail = computed(() => authStore.userEmail)
 const displayName = computed(() => createDisplaySlugName(userEmail.value))
+const accountName = computed(() => authStore.userName || displayName.value)
 const userInitials = computed(() => getEmailInitials(userEmail.value))
 const userRole = computed(() => authStore.userRole)
 const userRoleText = computed(() => getRoleText(userRole.value))
@@ -33,30 +61,54 @@ async function handleLogout() {
     <v-menu
       v-model="menu"
       :close-on-content-click="false"
-      location="bottom end"
+      :location="isAccount ? 'top start' : 'bottom end'"
+      :width="isAccount ? (accountMenuWidth ?? 232) : undefined"
+      :min-width="isAccount ? 0 : undefined"
       offset="8"
       transition="slide-y-transition"
     >
       <template #activator="{ props }">
         <div
           v-bind="props"
+          ref="activatorEl"
           class="user-avatar-container"
+          :class="{ 'user-avatar-container--account': isAccount }"
+          :aria-label="isAccount ? 'Open account menu' : 'Open user menu'"
+          tabindex="0"
         >
-          <!-- Avatar -->
           <v-avatar
             size="36"
             color="primary"
-            class="cursor-pointer avatar-with-border"
+            class="avatar-with-border"
           >
             <span class="text-white font-weight-medium">
               {{ userInitials }}
             </span>
           </v-avatar>
+
+          <div v-if="isAccount" class="account-meta">
+            <span
+              class="account-name text-body-2 font-weight-medium text-high-emphasis text-truncate"
+              :title="accountName"
+            >
+              {{ accountName }}
+            </span>
+            <span v-if="userRole" class="text-caption text-medium-emphasis">
+              {{ userRoleText }}
+            </span>
+          </div>
+
+          <v-icon
+            v-if="isAccount"
+            icon="mdi-chevron-up"
+            size="18"
+            class="account-chevron"
+          />
         </div>
       </template>      <!-- Dropdown Menu -->
       <v-card
-        min-width="280"
-        class="user-dropdown-card"
+        :class="['user-dropdown-card', { 'user-dropdown-card--account': isAccount }]"
+        :min-width="isAccount ? 0 : 280"
         elevation="8"
         rounded="lg"
       >
@@ -74,10 +126,16 @@ async function handleLogout() {
             </v-avatar>
 
             <div class="flex-grow-1">
-              <div class="text-h6 font-weight-bold text-high-emphasis">
-                {{ displayName }}
+              <div
+                class="user-dropdown-name text-h6 font-weight-bold text-high-emphasis text-truncate"
+                :title="accountName"
+              >
+                {{ accountName }}
               </div>
-              <div class="text-body-2 text-medium-emphasis">
+              <div
+                class="user-dropdown-email text-body-2 text-medium-emphasis"
+                :title="userEmail || ''"
+              >
                 {{ userEmail }}
               </div>
               <div class="d-flex align-center mt-1" v-if="userRole">
@@ -134,6 +192,45 @@ async function handleLogout() {
   box-shadow: 0 4px 12px rgba(var(--v-theme-primary), 0.3);
 }
 
+.user-avatar-container--account {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--v-theme-outline), 0.14);
+  border-radius: 12px;
+  transition: background-color 0.2s ease;
+}
+
+.user-avatar-container--account:hover,
+.user-avatar-container--account:focus-visible {
+  background-color: rgba(var(--v-theme-primary), 0.08);
+}
+.user-avatar-container--account:focus-visible { outline: 2px solid rgb(var(--v-theme-primary)); outline-offset: 2px; }
+
+.user-avatar-container--account:hover .v-avatar {
+  transform: none;
+  box-shadow: none;
+}
+
+.account-meta {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.account-name {
+  max-width: 100%;
+}
+.account-meta .text-medium-emphasis { color: rgb(var(--v-theme-on-surface-variant)) !important; }
+
+.account-chevron {
+  flex: 0 0 auto;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
 .avatar-with-border {
   border: 2px solid rgba(var(--v-theme-secondary), 1) !important;
 }
@@ -142,6 +239,24 @@ async function handleLogout() {
   border: 1px solid rgba(var(--v-theme-outline), 0.12);
   backdrop-filter: blur(8px);
   background: rgba(var(--v-theme-surface), 0.95) !important;
+}
+
+.user-dropdown-card--account {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+
+.user-dropdown-card--account .flex-grow-1 {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden;
+}
+
+.user-dropdown-name,
+.user-dropdown-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .transition-transform {

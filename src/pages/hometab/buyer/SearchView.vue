@@ -228,7 +228,13 @@ const handleAddToCart = (item: RecommendationItem) => {
 
 const handleChat = (item: RecommendationItem) => {
   showDialog.value = false;
-  router.push({ path: "/chat", query: { item: item.id } });
+  const match = item.id.match(/\d+/);
+  const listingId = match ? Number(match[0]) : NaN;
+  if (Number.isSafeInteger(listingId) && listingId > 0) {
+    router.push({ path: "/chat", query: { listing: String(listingId) } });
+  } else {
+    router.push({ path: "/chat" });
+  }
 };
 
 onMounted(() => {

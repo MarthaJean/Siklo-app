@@ -1,302 +1,200 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { computed, onMounted, shallowRef, watch } from 'vue'
+import { useDisplay } from 'vuetify'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthUserStore } from '@/stores/authUser'
-import { useUserRolesStore } from '@/stores/roles'
-import { supabase } from '@/lib/supabase'
-import { useToast } from 'vue-toastification'
-import DeleteUserDialog from '@/pages/admin/components/dialogs/DeleteUserDialog.vue'
-import EditUserDialog from '@/pages/admin/components/dialogs/EditUserDialog.vue'
-import UserDetailsDialog from '@/pages/admin/components/dialogs/UserDetailsDialog.vue'
+import { getEmailInitials } from '@/utils/helpers'
+import { adminDisplayName, adminRoleLabel, changeAccountSuspension, fetchAdminDirectory, sendAccountRecovery } from '@/services/adminUsers'
+import type { AdminDirectoryUser } from '@/services/adminUsers'
+import { filterDirectory } from '../adminDirectoryModel'
 
-import {
-  formatDate,
-  getErrorMessage,
-  getRoleTitle,
-  getRoleColor
-} from '@/utils/helpers'
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthUserStore()
+const { smAndDown } = useDisplay()
+const users = shallowRef<AdminDirectoryUser[]>([])
+const loading = shallowRef(true)
+const error = shallowRef('')
+const notice = shallowRef('')
+const search = shallowRef('')
+const roleFilter = shallowRef('all')
+const statusFilter = shallowRef('all')
+const verificationFilter = shallowRef('all')
+const sort = shallowRef<'newest' | 'oldest'>('newest')
+const page = shallowRef(1)
+const selected = shallowRef<AdminDirectoryUser | null>(null)
+const recoveryUser = shallowRef<AdminDirectoryUser | null>(null)
+const actionUser = shallowRef<AdminDirectoryUser | null>(null)
+const sending = shallowRef(false)
+const changing = shallowRef(false)
+const PAGE_SIZE = 20
+// Enable only after the server operation and immediate session enforcement are deployed.
+const managementAvailable = import.meta.env.VITE_ADMIN_ACCOUNT_ACTIONS_ENABLED === 'true'
 
-interface User {
-  id: string
-  email?: string
-  created_at?: string
-  user_metadata?: Record<string, any>
-  app_metadata?: Record<string, any>
-  full_name?: string
-  role_id?: number
-}
+const filtered = computed(() => filterDirectory(users.value, {
+  search: search.value,
+  role: roleFilter.value,
+  status: statusFilter.value,
+  verification: verificationFilter.value,
+  sort: sort.value,
+}))
+const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)))
+const visible = computed(() => filtered.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE))
+const activeFilters = computed(() => Boolean(search.value?.trim()) || roleFilter.value !== 'all' || statusFilter.value !== 'all' || verificationFilter.value !== 'all' || sort.value !== 'newest')
+const registeredDate = (value: string) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
+const distinctUsername = (user: AdminDirectoryUser) => Boolean(user.username && user.username.toLocaleLowerCase() !== adminDisplayName(user).toLocaleLowerCase())
+const canManage = (user: AdminDirectoryUser) => (user.role_id === 2 || user.role_id === 3) && user.id !== auth.userData?.id
+const actionLabel = (user: AdminDirectoryUser) => user.suspended ? 'Reactivate account' : 'Suspend account'
+const queryValue = (value: unknown, allowed: string[], fallback: string) => typeof value === 'string' && allowed.includes(value) ? value : fallback
 
-// Composables
-const authStore = useAuthUserStore()
-const rolesStore = useUserRolesStore()
-const toast = useToast()
+watch(() => route.query, query => {
+  search.value = typeof query.search === 'string' ? query.search : ''
+  roleFilter.value = queryValue(query.role, ['1', '2', '3'], 'all')
+  statusFilter.value = queryValue(query.status, ['available', 'suspended'], 'all')
+  verificationFilter.value = queryValue(query.verification, ['verified', 'unverified'], 'all')
+  sort.value = queryValue(query.sort, ['newest', 'oldest'], 'newest') as 'newest' | 'oldest'
+  selected.value = typeof query.user === 'string' ? users.value.find(user => user.id === query.user) ?? null : null
+}, { immediate: true })
 
-// Reactive data
-const loading = ref(false)
-const search = ref('')
-const userDialog = ref(false)
-const editDialog = ref(false)
-const selectedUser = ref<User | null>(null)
-const editingUser = ref<User | null>(null)
-const studentEventStatusMap = ref<Record<string, any[]>>({}) // userId -> events array
-const deleteDialog = ref(false)
-const userToDelete = ref<User | null>(null)
-
-
-
-// Computed properties
-const filteredUsers = computed(() => {
-  if (!authStore.users) return []
-
-  if (!search.value) return authStore.users
-
-  const searchTerm = search.value.toLowerCase()
-  return authStore.users.filter(user =>
-    user.full_name?.toLowerCase().includes(searchTerm) ||
-    user.email?.toLowerCase().includes(searchTerm) ||
-    getRoleTitle(user.role_id, rolesStore.roles).toLowerCase().includes(searchTerm)
-  )
+watch([search, roleFilter, statusFilter, verificationFilter, sort], () => {
+  page.value = 1
+  const next = { ...route.query }
+  for (const key of ['search', 'role', 'status', 'verification', 'sort']) delete next[key]
+  if (search.value?.trim()) next.search = search.value.trim()
+  if (roleFilter.value !== 'all') next.role = roleFilter.value
+  if (statusFilter.value !== 'all') next.status = statusFilter.value
+  if (verificationFilter.value !== 'all') next.verification = verificationFilter.value
+  if (sort.value !== 'newest') next.sort = sort.value
+  const same = ['search', 'role', 'status', 'verification', 'sort']
+    .every(key => (next[key] ?? null) === (route.query[key] ?? null))
+  if (!same) void router.replace({ query: next })
 })
 
-// Methods
-const fetchUsers = async () => {
+async function load() {
   loading.value = true
+  error.value = ''
   try {
-    const result = await authStore.getAllUsers()
-
-    if (result.error) {
-      toast.error('Failed to fetch users: ' + getErrorMessage(result.error))
-      console.error('Error fetching users:', result.error)
-      return
-    }
-
-    // Users are now stored in authStore.users reactively
-    if (result.users) {
-      // toast.success(`Loaded ${result.users.length} users`)
-    }
-  } catch (error) {
-    toast.error('An unexpected error occurred while fetching users')
-    console.error('Unexpected error:', error)
-  } finally {
-    loading.value = false
-  }
+    users.value = await fetchAdminDirectory()
+    selected.value = typeof route.query.user === 'string' ? users.value.find(user => user.id === route.query.user) ?? null : null
+  } catch (cause) {
+    console.error('Admin user directory request failed:', cause)
+    error.value = 'User accounts could not be loaded. Please try again.'
+  } finally { loading.value = false }
 }
-const viewUser = (user: User) => {
-  selectedUser.value = user
-  userDialog.value = true
+function clearFilters() {
+  search.value = ''
+  roleFilter.value = 'all'
+  statusFilter.value = 'all'
+  verificationFilter.value = 'all'
+  sort.value = 'newest'
 }
-const editUser = (user: User) => {
-  editingUser.value = user
-  editDialog.value = true
+function view(user: AdminDirectoryUser) {
+  selected.value = user
+  void router.replace({ query: { ...route.query, user: user.id } })
 }
-
-const deleteUser = (user: User) => {
-  userToDelete.value = user
-  deleteDialog.value = true
+function closeDrawer() {
+  selected.value = null
+  const query = { ...route.query }
+  delete query.user
+  void router.replace({ query })
 }
-
-// Event handlers
-const onUserUpdated = (updatedUser: User) => {
-  // The store already updates the users array automatically
-  console.log('User updated:', updatedUser)
+function onDrawerModelChange(value: boolean) {
+  if (!value) closeDrawer()
 }
-
-const onUserDeleted = (deletedUserId: string) => {
-  // The store already removes the user from the users array automatically
-  console.log('User deleted:', deletedUserId)
+async function sendRecovery() {
+  if (!recoveryUser.value || sending.value) return
+  sending.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    await sendAccountRecovery(recoveryUser.value.email)
+    notice.value = `Password recovery requested for ${recoveryUser.value.email}.`
+    recoveryUser.value = null
+  } catch (cause) {
+    console.error('Admin recovery request failed:', cause)
+    error.value = 'The recovery email could not be requested. Please try again.'
+    recoveryUser.value = null
+  } finally { sending.value = false }
 }
-
-
-// Lifecycle
-onMounted(async () => {
-  await rolesStore.fetchRoles()
-  await fetchUsers()
-})
+async function confirmAccountAction() {
+  const target = actionUser.value
+  if (!target || !managementAvailable || !canManage(target) || changing.value) return
+  changing.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    await changeAccountSuspension(target.id, target.suspended ? 'reactivate' : 'suspend')
+    await load()
+    const refreshed = users.value.find(user => user.id === target.id)
+    if (!refreshed || refreshed.suspended === target.suspended) throw new Error('Account status did not change after refresh')
+    actionUser.value = null
+    notice.value = `${adminDisplayName(target)} was ${target.suspended ? 'reactivated' : 'suspended'}.`
+  } catch (cause) {
+    console.error('Admin account action failed:', cause)
+    error.value = 'The account could not be updated. Its previous status is unchanged.'
+  } finally { changing.value = false }
+}
+defineExpose({ load })
+onMounted(load)
 </script>
 
 <template>
-  <div class="mt-5">
-    <v-card-title class="d-flex justify-space-between align-center">
-      <div>
-        <h3>User Management</h3>
-        <p class="text-subtitle-1 text-grey">Manage all system users</p>
+  <section aria-label="User directory">
+    <div v-if="error" class="admin-feedback" role="alert">{{ error }} <button type="button" @click="load">Retry</button></div>
+    <div v-if="notice" class="admin-feedback admin-feedback--success" role="status">{{ notice }}</div>
+    <section class="admin-section">
+      <div class="admin-toolbar" role="search" aria-label="Filter registered users">
+        <v-text-field v-model="search" label="Search users" placeholder="Name, username or email" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable />
+        <v-select v-model="roleFilter" label="Role" :items="[{title:'All roles',value:'all'},{title:'Administrator',value:'1'},{title:'Buyer',value:'3'},{title:'Seller',value:'2'}]" variant="outlined" density="compact" hide-details />
+        <v-select v-model="statusFilter" label="Account status" :items="[{title:'All statuses',value:'all'},{title:'Available',value:'available'},{title:'Suspended',value:'suspended'}]" variant="outlined" density="compact" hide-details />
+        <v-select v-model="verificationFilter" label="Email verification" :items="[{title:'All',value:'all'},{title:'Verified',value:'verified'},{title:'Unverified',value:'unverified'}]" variant="outlined" density="compact" hide-details />
+        <v-select v-model="sort" label="Registered" :items="[{title:'Newest first',value:'newest'},{title:'Oldest first',value:'oldest'}]" variant="outlined" density="compact" hide-details />
       </div>
-     <!--  <v-btn
-        color="primary"
-        prepend-icon="mdi-refresh"
-        @click="refreshData"
-        :loading="loading"
-      >
-        Refresh
-      </v-btn> -->
-    </v-card-title>
+      <div class="admin-directory-meta"><p class="admin-results" aria-live="polite">{{ loading ? 'Loading accounts.' : error ? 'Results unavailable' : `${filtered.length} of ${users.length} registered users` }}</p><v-btn v-if="activeFilters" variant="text" color="primary" prepend-icon="mdi-filter-remove" @click="clearFilters">Clear filters</v-btn></div>
+      <div v-if="loading" class="admin-state" role="status"><v-progress-circular indeterminate size="24" /> Loading users.</div>
+      <div v-else-if="error" class="admin-state">User directory is unavailable.</div>
+      <div v-else-if="!filtered.length" class="admin-state">{{ users.length ? 'No accounts match these filters.' : 'No registered accounts yet.' }}</div>
+      <template v-else>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Account status</th><th>Registered</th><th>Actions</th></tr></thead>
+            <tbody><tr v-for="user in visible" :key="user.id">
+              <td><div class="admin-user"><span class="admin-avatar" aria-hidden="true">{{ getEmailInitials(user.email) }}</span><div class="admin-user-copy"><strong>{{ adminDisplayName(user) }}</strong><small v-if="distinctUsername(user)">@{{ user.username }}</small></div></div></td>
+              <td class="admin-break">{{ user.email }}</td>
+              <td><span class="admin-role" :class="`admin-role--${user.role_id ?? 'unknown'}`">{{ adminRoleLabel(user.role_id) }}</span></td>
+              <td><span class="admin-status" :class="user.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ user.suspended ? 'Suspended' : 'Available' }}</span></td>
+              <td>{{ registeredDate(user.registered_at) }}</td><td><v-btn variant="text" size="small" color="primary" @click="view(user)">View details</v-btn></td>
+            </tr></tbody>
+          </table>
+        </div>
+        <div class="admin-mobile-list">
+          <article v-for="user in visible" :key="user.id" class="admin-mobile-row">
+            <div class="admin-user"><span class="admin-avatar" aria-hidden="true">{{ getEmailInitials(user.email) }}</span><div class="admin-user-copy"><strong>{{ adminDisplayName(user) }}</strong><small v-if="distinctUsername(user)">@{{ user.username }}</small><small>{{ user.email }}</small></div></div>
+            <p><span class="admin-role" :class="`admin-role--${user.role_id ?? 'unknown'}`">{{ adminRoleLabel(user.role_id) }}</span><span class="admin-status" :class="user.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ user.suspended ? 'Suspended' : 'Available' }}</span><span>{{ registeredDate(user.registered_at) }}</span></p>
+            <v-btn variant="text" size="small" color="primary" @click="view(user)">View details</v-btn>
+          </article>
+        </div>
+        <nav v-if="pageCount > 1" class="admin-pagination" aria-label="User directory pages"><span>Page {{ page }} of {{ pageCount }}</span><div><v-btn size="small" variant="outlined" :disabled="page <= 1" @click="page--">Previous</v-btn><v-btn size="small" variant="outlined" :disabled="page >= pageCount" @click="page++">Next</v-btn></div></nav>
+      </template>
+    </section>
 
-    <v-card-text>
-      <!-- Search Field -->
-      <v-row class="mb-4">
-        <v-col cols="12" md="6">
-          <v-text-field
-            v-model="search"
-            prepend-inner-icon="mdi-magnify"
-            label="Search users..."
-            single-line
-            hide-details
-            clearable
-            variant="outlined"
-          />
-        </v-col>
-      </v-row>
-
-      <!-- Loading State -->
-      <div v-if="loading" class="text-center pa-8">
-        <v-progress-circular
-          indeterminate
-          color="primary"
-          size="64"
-        />
-        <p class="text-h6 mt-4">Loading users...</p>
+    <v-dialog :model-value="Boolean(selected)" @update:model-value="onDrawerModelChange" location="right" transition="slide-x-reverse-transition" :width="smAndDown ? '100%' : 780" :fullscreen="smAndDown" class="admin-user-dialog" content-class="admin-dialog-content">
+      <div v-if="selected" class="admin-drawer">
+        <header class="admin-drawer-head"><div><p class="admin-eyebrow">SIKLO / USER DETAILS</p><h2>{{ adminDisplayName(selected) }}</h2></div><v-btn icon="mdi-close" variant="text" aria-label="Close user details" @click="closeDrawer" /></header>
+        <div class="admin-drawer-body">
+          <section class="admin-drawer-overview" aria-label="Account overview">
+            <span class="admin-avatar" aria-hidden="true">{{ getEmailInitials(selected.email) }}</span>
+            <div class="admin-user-copy"><small v-if="selected.username && distinctUsername(selected)">@{{ selected.username }}</small><small>{{ selected.email }}</small></div>
+            <div class="admin-overview-status"><span class="admin-role" :class="`admin-role--${selected.role_id ?? 'unknown'}`">{{ adminRoleLabel(selected.role_id) }}</span><span class="admin-status" :class="selected.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ selected.suspended ? 'Suspended' : 'Available' }}</span></div>
+          </section>
+          <section class="admin-detail-section"><h3>Personal information</h3><dl class="admin-detail-grid"><div><dt>Full name</dt><dd>{{ selected.full_name || 'Not provided' }}</dd></div><div><dt>Username</dt><dd>{{ selected.username || 'Not provided' }}</dd></div><div><dt>Email address</dt><dd>{{ selected.email }}</dd></div><div><dt>Phone number</dt><dd>{{ selected.phone || 'Not provided' }}</dd></div></dl></section>
+          <section class="admin-detail-section"><h3>Account information</h3><dl class="admin-detail-grid"><div><dt>Account role</dt><dd>{{ adminRoleLabel(selected.role_id) }}</dd></div><div><dt>Registered</dt><dd>{{ registeredDate(selected.registered_at) }}</dd></div><div><dt>Email verification</dt><dd><span class="admin-status" :class="selected.email_verified ? 'admin-status--available' : 'admin-status--unverified'">{{ selected.email_verified ? 'Verified' : 'Unverified' }}</span></dd></div><div><dt>Account status</dt><dd><span class="admin-status" :class="selected.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ selected.suspended ? 'Suspended' : 'Available' }}</span></dd></div></dl></section>
+          <section class="admin-detail-section admin-management"><h3>Account management</h3><p v-if="selected.role_id === 1">Administrator accounts are protected from ordinary account-management actions.</p><p v-else-if="!managementAvailable">Suspension and reactivation will be available after the server security boundary is deployed and verified.</p><p v-else>Suspension blocks account access while preserving listings, orders and account history. Reactivation restores the original role and identity.</p></section>
+        </div>
+        <footer class="admin-drawer-foot"><v-btn variant="outlined" color="primary" @click="closeDrawer">Close</v-btn><v-btn v-if="selected.role_id !== 1" variant="text" color="primary" prepend-icon="mdi-email-lock" @click="recoveryUser = selected">Send recovery email</v-btn><v-btn v-if="managementAvailable && canManage(selected)" :color="selected.suspended ? 'primary' : 'error'" variant="flat" @click="actionUser = selected">{{ actionLabel(selected) }}</v-btn></footer>
       </div>
-
-      <!-- No Users State -->
-      <div v-else-if="filteredUsers.length === 0" class="text-center pa-8">
-        <v-icon size="64" color="grey">mdi-account-off</v-icon>
-        <p class="text-h6 mt-4">No users found</p>
-        <p class="text-body-2 text-grey">
-          {{ search ? 'No users match your search criteria.' : 'There are no users in the system yet.' }}
-        </p>
-      </div>
-
-      <!-- User Cards Grid -->
-      <v-row v-else>
-        <v-col
-          v-for="user in filteredUsers"
-          :key="user.id"
-          cols="12"
-          sm="6"
-          lg="4"
-          xl="3"
-        >
-          <v-card
-            class="user-card"
-            variant="outlined"
-            hover
-            :elevation="2"
-          >
-            <v-card-title class="d-flex align-center pa-4">
-              <v-avatar
-                :color="getRoleColor(user.role_id)"
-                size="40"
-                class="me-3"
-              >
-                <v-icon color="white">mdi-account</v-icon>
-              </v-avatar>
-              <div class="flex-grow-1">
-                <div class="text-h6 text-truncate">
-                  {{ user.full_name || 'Unknown User' }}
-                </div>
-                <div class="text-body-2 text-grey text-truncate">
-                  {{ user.email }}
-                </div>
-              </div>
-            </v-card-title>
-
-            <v-card-text class="pt-0">
-              <v-row dense>
-                <v-col cols="12" class="pb-2">
-                  <v-chip
-                    :color="getRoleColor(user.role_id)"
-                    variant="tonal"
-                    size="small"
-                    block
-                  >
-                    {{ getRoleTitle(user.role_id, rolesStore.roles) }}
-                  </v-chip>
-                </v-col>
-
-                <v-col cols="12">
-                  <div class="d-flex align-center">
-                    <v-icon size="16" color="grey" class="me-2">mdi-calendar</v-icon>
-                    <span class="text-body-2 text-grey">
-                      Created: {{ formatDate(user.created_at) }}
-                    </span>
-                  </div>
-                </v-col>
-              </v-row>
-            </v-card-text>
-
-            <v-card-actions class="pt-0 px-4 pb-4">
-              <v-btn
-                variant="text"
-                size="small"
-                @click="viewUser(user)"
-                prepend-icon="mdi-eye"
-              >
-                View
-              </v-btn>
-
-              <v-btn
-                variant="text"
-                size="small"
-                color="primary"
-                @click="editUser(user)"
-                prepend-icon="mdi-pencil"
-              >
-                Edit
-              </v-btn>
-
-              <v-btn
-                variant="text"
-                size="small"
-                color="error"
-                @click="deleteUser(user)"
-                prepend-icon="mdi-delete"
-              >
-                Delete
-              </v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-col>
-      </v-row>
-    </v-card-text>
-
-    <!-- User Details Dialog -->
-    <UserDetailsDialog
-      v-model="userDialog"
-      :user="selectedUser"
-    />
-
-    <!-- Edit User Dialog -->
-    <EditUserDialog
-      v-model="editDialog"
-      :user="editingUser"
-      @user-updated="onUserUpdated"
-    />
-
-    <!-- Delete User Dialog -->
-    <DeleteUserDialog
-      v-model="deleteDialog"
-      :user="userToDelete"
-      @user-deleted="onUserDeleted"
-    />
-  </div>
+    </v-dialog>
+    <v-dialog :model-value="Boolean(recoveryUser)" @update:model-value="value => { if (!value) recoveryUser = null }" max-width="440"><v-card v-if="recoveryUser" class="admin-confirm-card"><v-card-title>Send password recovery?</v-card-title><v-card-text>A recovery email will be requested for {{ recoveryUser.email }}. The account holder controls the password change.</v-card-text><v-card-actions><v-spacer /><v-btn variant="text" :disabled="sending" @click="recoveryUser = null">Cancel</v-btn><v-btn color="primary" :loading="sending" @click="sendRecovery">Send recovery email</v-btn></v-card-actions></v-card></v-dialog>
+    <v-dialog :model-value="Boolean(actionUser)" @update:model-value="value => { if (!value && !changing) actionUser = null }" max-width="460"><v-card v-if="actionUser" class="admin-confirm-card"><v-card-title>{{ actionUser.suspended ? 'Reactivate account?' : 'Suspend account?' }}</v-card-title><v-card-text><strong>{{ adminDisplayName(actionUser) }}</strong> ({{ actionUser.email }})<p>{{ actionUser.suspended ? 'This restores account access with the original role and preserves all records.' : 'This blocks access to the marketplace while preserving listings, orders, messages and history.' }}</p></v-card-text><v-card-actions><v-spacer /><v-btn variant="text" :disabled="changing" @click="actionUser = null">Cancel</v-btn><v-btn :color="actionUser.suspended ? 'primary' : 'error'" :loading="changing" @click="confirmAccountAction">{{ actionLabel(actionUser) }}</v-btn></v-card-actions></v-card></v-dialog>
+  </section>
 </template>
-
-<style scoped>
-.v-card-title h3 {
-  margin-bottom: 4px;
-}
-
-.user-card {
-  transition: transform 0.2s ease-in-out;
-  border-radius: 12px;
-}
-
-.user-card:hover {
-  transform: translateY(-2px);
-}
-
-.text-truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

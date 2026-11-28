@@ -6,12 +6,11 @@ import { useRouter } from "vue-router";
 const router = useRouter();
 
 const goBack = () => {
-  if (window.history.length > 1) {
-    router.back();
-    return;
-  }
+  router.push("/mylistings");
+};
 
-  router.push("/home");
+const handleListingCreated = () => {
+  router.push("/mylistings");
 };
 </script>
 
@@ -19,10 +18,16 @@ const goBack = () => {
   <InnerLayoutWrapper>
     <template #content>
       <v-container fluid class="pa-4">
-        <v-btn class="mb-4" variant="text" color="primary" @click="goBack">
-          Back
+        <v-btn
+          class="mb-4"
+          variant="text"
+          color="primary"
+          prepend-icon="mdi-arrow-left"
+          @click="goBack"
+        >
+          Back to Seller Dashboard
         </v-btn>
-        <SellerListings />
+        <SellerListings @created="handleListingCreated" />
       </v-container>
     </template>
   </InnerLayoutWrapper>

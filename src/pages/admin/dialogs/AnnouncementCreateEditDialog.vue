@@ -1,466 +1,135 @@
-<template>
-  <v-dialog v-model="show" max-width="800px" persistent>
-    <v-card>
-      <v-card-title class="text-h5 pa-6">
-        {{ isEditing ? "Edit Announcement" : "Create New Announcement" }}
-      </v-card-title>
-
-      <v-card-text class="pa-6">
-        <v-form ref="form" v-model="valid">
-          <v-row>
-            <v-col cols="12">
-              <v-text-field
-                v-model="formData.title"
-                label="Title *"
-                variant="outlined"
-                :rules="[rules.required]"
-              />
-            </v-col>
-
-            <v-col cols="12">
-              <v-textarea
-                v-model="formData.description"
-                label="Description *"
-                variant="outlined"
-                rows="4"
-                :rules="[rules.required]"
-              />
-            </v-col>
-
-            <v-col cols="12">
-              <v-label class="text-subtitle-2 font-weight-medium mb-2">
-                Announcement Image (Optional)
-              </v-label>
-
-              <!-- Image Upload Area -->
-              <v-card
-                variant="outlined"
-                class="pa-4 upload-area"
-                :class="{ dragover: isDragOver }"
-                @drop="handleDrop"
-                @dragover.prevent="isDragOver = true"
-                @dragleave="isDragOver = false"
-                @click="triggerFileInput"
-              >
-                <input
-                  ref="fileInput"
-                  type="file"
-                  accept="image/*"
-                  style="display: none"
-                  @change="handleFileSelect"
-                />
-
-                <!-- Upload content -->
-                <div class="text-center">
-                  <!-- Show existing image if editing -->
-                  <div v-if="imagePreview" class="mb-4">
-                    <v-img
-                      :src="imagePreview"
-                      max-height="200"
-                      max-width="300"
-                      class="mx-auto rounded"
-                      cover
-                    />
-                    <v-btn
-                      icon="mdi-delete"
-                      size="small"
-                      color="error"
-                      variant="outlined"
-                      class="mt-2"
-                      @click.stop="removeImage"
-                    />
-                  </div>
-
-                  <!-- Upload prompt -->
-                  <div v-if="!imagePreview">
-                    <v-icon
-                      icon="mdi-cloud-upload"
-                      size="48"
-                      color="primary"
-                      class="mb-2"
-                    />
-                    <p class="text-body-1 mb-2">
-                      <strong>Click to upload</strong> or drag and drop
-                    </p>
-                    <p class="text-caption text-medium-emphasis">
-                      PNG, JPG, GIF up to 5MB
-                    </p>
-                  </div>
-
-                  <!-- Upload progress -->
-                  <div v-if="uploading" class="mt-4">
-                    <v-progress-linear
-                      :model-value="uploadProgress"
-                      color="primary"
-                      height="4"
-                      rounded
-                    />
-                    <p class="text-caption mt-2">
-                      Uploading... {{ uploadProgress }}%
-                    </p>
-                  </div>
-                </div>
-              </v-card>
-            </v-col>
-          </v-row>
-        </v-form>
-      </v-card-text>
-
-      <v-card-actions class="pa-6">
-        <v-spacer />
-        <v-btn @click="handleCancel" variant="outlined" :disabled="loading">
-          Cancel
-        </v-btn>
-        <v-btn
-          @click="handleSave"
-          color="primary"
-          :disabled="!valid || loading"
-          :loading="loading"
-        >
-          {{ isEditing ? "Update" : "Create" }}
-        </v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
-</template>
-
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
-import { supabase } from "@/lib/supabase";
-import { useToast } from "vue-toastification";
-import type { AnnouncementType } from "@/stores/announcementsData";
+import { computed, reactive, shallowRef, watch } from 'vue'
+import { useDisplay } from 'vuetify'
+import { supabase } from '@/lib/supabase'
+import type { AnnouncementType } from '@/stores/announcementsData'
 
-// Props
-type Props = {
-  modelValue: boolean;
-  isEditing?: boolean;
-  announcement?: AnnouncementType | undefined;
-  loading?: boolean;
-};
+const props = withDefaults(defineProps<{
+  modelValue: boolean
+  isEditing?: boolean
+  announcement?: AnnouncementType
+  loading?: boolean
+  errorMessage?: string
+}>(), { isEditing: false, loading: false, errorMessage: '' })
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+  save: [data: { id?: number; title: string; description: string; image_url: string }]
+  cancel: []
+}>()
+const { smAndDown } = useDisplay()
+const form = shallowRef<{ validate: () => Promise<{ valid: boolean }> } | null>(null)
+const fileInput = shallowRef<HTMLInputElement | null>(null)
+const selectedFile = shallowRef<File | null>(null)
+const uploadedPath = shallowRef<string | null>(null)
+const previewUrl = shallowRef('')
+const uploading = shallowRef(false)
+const fileError = shallowRef('')
+const isDragging = shallowRef(false)
+const draft = reactive({ title: '', description: '', image_url: '' })
+const busy = computed(() => props.loading || uploading.value)
+const show = computed({ get: () => props.modelValue, set: value => emit('update:modelValue', value) })
+const image = computed(() => previewUrl.value || draft.image_url)
+const rules = { required: (value: string) => Boolean(value?.trim()) || 'This field is required' }
 
-const props = withDefaults(defineProps<Props>(), {
-  modelValue: false,
-  isEditing: false,
-  announcement: undefined,
-  loading: false,
-});
-
-// Emits
-type Emits = {
-  "update:modelValue": [value: boolean];
-  save: [
-    data: {
-      id?: number;
-      title: string;
-      description: string;
-      image_url: string;
-    },
-  ];
-  cancel: [];
-};
-
-const emit = defineEmits<Emits>();
-
-// Services
-const toast = useToast();
-const supabaseImageBaseUrl = import.meta.env.VITE_SUPABASE_IMAGE_URL || "";
-
-// Reactive state
-const valid = ref(false);
-const form = ref();
-const fileInput = ref();
-
-// Image upload state
-const isDragOver = ref(false);
-const imagePreview = ref<string | null>(null);
-const uploading = ref(false);
-const uploadProgress = ref(0);
-const selectedFile = ref<File | null>(null);
-
-const formData = ref({
-  id: 0,
-  title: "",
-  description: "",
-  image_url: "",
-});
-
-// Computed
-const show = computed({
-  get: () => props.modelValue,
-  set: (value: boolean) => emit("update:modelValue", value),
-});
-
-// Form validation rules
-const rules = {
-  required: (value: string) => !!value || "This field is required",
-};
-
-// Watch for changes in announcement prop to populate form
-watch(
-  () => props.announcement,
-  (newAnnouncement) => {
-    if (newAnnouncement && props.isEditing) {
-      formData.value = {
-        id: newAnnouncement.id,
-        title: newAnnouncement.title,
-        description: newAnnouncement.description,
-        image_url: newAnnouncement.image_url || "",
-      };
-      // Set image preview if URL exists
-      if (newAnnouncement.image_url) {
-        imagePreview.value = newAnnouncement.image_url;
-      }
-    } else {
-      // Reset form for new announcement
-      formData.value = {
-        id: 0,
-        title: "",
-        description: "",
-        image_url: "",
-      };
-      // Clear image preview
-      imagePreview.value = null;
-      selectedFile.value = null;
-    }
-  },
-  { immediate: true },
-);
-
-// Watch for dialog open/close to reset validation
-watch(show, (isOpen) => {
-  if (isOpen && form.value) {
-    form.value.resetValidation();
+function clearLocalPreview() {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = ''
+}
+watch(() => props.modelValue, open => {
+  if (!open) return
+  clearLocalPreview()
+  draft.title = props.isEditing ? props.announcement?.title ?? '' : ''
+  draft.description = props.isEditing ? props.announcement?.description ?? '' : ''
+  draft.image_url = props.isEditing ? props.announcement?.image_url ?? '' : ''
+  selectedFile.value = null
+  uploadedPath.value = null
+  fileError.value = ''
+})
+function chooseFile(file?: File) {
+  if (!file) return
+  if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) {
+    fileError.value = 'Choose a PNG, JPG, or GIF image.'
+    return
   }
-});
-
-// Methods
-const handleSave = async () => {
-  if (!valid.value) return;
-
-  const saveData = {
-    ...formData.value,
-    image_url: formData.value.image_url || "",
-  };
-
-  emit("save", saveData);
-};
-
-const handleCancel = async () => {
-  // If user uploaded a new image but is canceling, clean it up
-  if (
-    selectedFile.value &&
-    formData.value.image_url &&
-    formData.value.image_url.startsWith(`${supabaseImageBaseUrl}announcements/`)
-  ) {
+  if (file.size > 5 * 1024 * 1024) {
+    fileError.value = 'The image must be 5 MB or smaller.'
+    return
+  }
+  clearLocalPreview()
+  selectedFile.value = file
+  previewUrl.value = URL.createObjectURL(file)
+  fileError.value = ''
+}
+function onFileChange(event: Event) {
+  chooseFile((event.target as HTMLInputElement).files?.[0])
+  if (fileInput.value) fileInput.value.value = ''
+}
+function onDrop(event: DragEvent) {
+  event.preventDefault()
+  isDragging.value = false
+  chooseFile(event.dataTransfer?.files?.[0])
+}
+async function cleanupUploadedDraft() {
+  if (!uploadedPath.value) return
+  const path = uploadedPath.value
+  uploadedPath.value = null
+  const { error } = await supabase.storage.from('announcements').remove([path])
+  if (error) console.error('Could not clean up an unsaved announcement image:', error)
+}
+async function removeImage() {
+  if (busy.value) return
+  await cleanupUploadedDraft()
+  clearLocalPreview()
+  selectedFile.value = null
+  draft.image_url = ''
+  fileError.value = ''
+}
+async function cancel() {
+  if (busy.value) return
+  await cleanupUploadedDraft()
+  clearLocalPreview()
+  emit('cancel')
+}
+async function save() {
+  if (busy.value || !(await form.value?.validate())?.valid) return
+  fileError.value = ''
+  if (selectedFile.value) {
+    const file = selectedFile.value
+    uploading.value = true
     try {
-      // Extract filename from URL
-      const urlParts = formData.value.image_url.split("/");
-      const fileName = urlParts[urlParts.length - 1];
-
-      // Delete the uploaded file since user is canceling
-      await supabase.storage.from("announcements").remove([fileName]);
-    } catch (error) {
-      console.error("Error cleaning up uploaded file:", error);
-    }
+      await cleanupUploadedDraft()
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/gif' ? 'gif' : 'jpg'
+      const path = `${crypto.randomUUID()}.${extension}`
+      const { error } = await supabase.storage.from('announcements').upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type })
+      if (error) throw error
+      uploadedPath.value = path
+      draft.image_url = supabase.storage.from('announcements').getPublicUrl(path).data.publicUrl
+      selectedFile.value = null
+      clearLocalPreview()
+    } catch (cause) {
+      console.error('Announcement image upload failed:', cause)
+      fileError.value = 'Image upload failed. Your draft is still available; try again.'
+      return
+    } finally { uploading.value = false }
   }
-
-  // Reset form
-  formData.value = {
-    id: 0,
-    title: "",
-    description: "",
-    image_url: "",
-  };
-
-  // Reset image upload state
-  imagePreview.value = null;
-  selectedFile.value = null;
-  uploading.value = false;
-  uploadProgress.value = 0;
-
-  if (form.value) {
-    form.value.reset();
-    form.value.resetValidation();
-  }
-
-  emit("cancel");
-};
-
-// Image upload methods
-const triggerFileInput = () => {
-  if (fileInput.value) {
-    fileInput.value.click();
-  }
-};
-
-const handleFileSelect = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const file = target.files?.[0];
-  if (file) {
-    validateAndProcessFile(file);
-  }
-};
-
-const handleDrop = (event: DragEvent) => {
-  event.preventDefault();
-  isDragOver.value = false;
-
-  const files = event.dataTransfer?.files;
-  if (files && files.length > 0) {
-    validateAndProcessFile(files[0]);
-  }
-};
-
-const validateAndProcessFile = async (file: File) => {
-  // Validate file type
-  if (!file.type.startsWith("image/")) {
-    toast.error("Please select an image file");
-    return;
-  }
-
-  // Validate file size (5MB max)
-  const maxSize = 5 * 1024 * 1024; // 5MB in bytes
-  if (file.size > maxSize) {
-    toast.error("File size must be less than 5MB");
-    return;
-  }
-
-  selectedFile.value = file;
-
-  // Create preview immediately
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    imagePreview.value = e.target?.result as string;
-  };
-  reader.readAsDataURL(file);
-
-  // Upload to Supabase Storage
-  await uploadToSupabase(file);
-};
-
-const uploadToSupabase = async (file: File) => {
-  uploading.value = true;
-  uploadProgress.value = 0;
-
-  try {
-    // Generate unique filename with original name preserved
-    const fileExt = file.name.split(".").pop();
-    const originalName = file.name.replace(`.${fileExt}`, "");
-    const timestamp = Date.now();
-    const randomId = Math.random().toString(36).substring(2);
-    const fileName = `${originalName}_${timestamp}_${randomId}.${fileExt}`;
-
-    // Simulate progress start
-    uploadProgress.value = 10;
-
-    // Upload file to Supabase Storage
-    const { data, error } = await supabase.storage
-      .from("announcements")
-      .upload(fileName, file, {
-        cacheControl: "3600",
-        upsert: false,
-      });
-
-    if (error) {
-      throw error;
-    }
-
-    // Simulate final progress steps
-    uploadProgress.value = 90;
-
-    // Small delay to show progress completion
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    uploadProgress.value = 100;
-    uploading.value = false;
-
-    // Get the public URL
-    const publicUrl = `${supabaseImageBaseUrl}announcements/${data.path}`;
-
-    // Store the public URL in form data
-    formData.value.image_url = publicUrl;
-
-    toast.success("Image uploaded successfully!");
-  } catch (error) {
-    uploading.value = false;
-    uploadProgress.value = 0;
-    console.error("Upload error:", error);
-
-    // Clear preview on error
-    imagePreview.value = null;
-    selectedFile.value = null;
-
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error occurred";
-    toast.error(`Upload failed: ${errorMessage}`);
-  }
-};
-
-const removeImage = async () => {
-  try {
-    // If there's an image URL and it's from Supabase, delete it from storage
-    if (
-      formData.value.image_url &&
-      formData.value.image_url.startsWith(
-        `${supabaseImageBaseUrl}announcements/`,
-      )
-    ) {
-      // Extract filename from URL
-      const urlParts = formData.value.image_url.split("/");
-      const fileName = urlParts[urlParts.length - 1];
-
-      // Delete from Supabase Storage
-      const { error } = await supabase.storage
-        .from("announcements")
-        .remove([fileName]);
-
-      if (error) {
-        console.error("Error deleting file from storage:", error);
-        // Don't show error to user as the UI cleanup should still happen
-      }
-    }
-  } catch (error) {
-    console.error("Error during image removal:", error);
-  }
-
-  // Clear UI state regardless of storage deletion result
-  imagePreview.value = null;
-  selectedFile.value = null;
-  formData.value.image_url = "";
-  uploading.value = false;
-  uploadProgress.value = 0;
-
-  // Clear file input
-  if (fileInput.value) {
-    fileInput.value.value = "";
-  }
-};
+  emit('save', { id: props.announcement?.id, title: draft.title.trim(), description: draft.description.trim(), image_url: draft.image_url })
+}
 </script>
 
-<style scoped>
-.v-card {
-  border-radius: 12px !important;
-}
-
-.upload-area {
-  cursor: pointer;
-  transition: all 0.3s ease;
-  border: 2px dashed rgb(var(--v-theme-on-surface-variant));
-  background-color: rgba(var(--v-theme-surface-variant), 0.1);
-}
-
-.upload-area:hover {
-  border-color: rgb(var(--v-theme-primary));
-  background-color: rgba(var(--v-theme-primary), 0.1);
-}
-
-.upload-area.dragover {
-  border-color: rgb(var(--v-theme-primary));
-  background-color: rgba(var(--v-theme-primary), 0.2);
-  transform: scale(1.02);
-}
-
-.v-img {
-  border: 1px solid rgba(var(--v-theme-outline), 0.2);
-}
-</style>
+<template>
+  <v-dialog v-model="show" persistent location="right" transition="slide-x-reverse-transition" :width="smAndDown ? '100%' : 800" :fullscreen="smAndDown" content-class="admin-dialog-content">
+    <div class="admin-drawer admin-announcement-drawer">
+      <header class="admin-drawer-head"><div><p class="admin-eyebrow">SIKLO / ANNOUNCEMENTS</p><h2>{{ isEditing ? 'Edit announcement' : 'New announcement' }}</h2></div><v-btn icon="mdi-close" variant="text" aria-label="Close announcement form" :disabled="busy" @click="cancel" /></header>
+      <div class="admin-drawer-body">
+        <div v-if="errorMessage" class="admin-feedback" role="alert">{{ errorMessage }}</div>
+        <div v-if="fileError" class="admin-feedback" role="alert">{{ fileError }}</div>
+        <v-form ref="form" @submit.prevent="save">
+          <section class="admin-detail-section"><h3>Announcement information</h3><div class="admin-announcement-fields"><v-text-field v-model="draft.title" label="Title" variant="outlined" density="comfortable" :rules="[rules.required]" maxlength="150" counter /><v-textarea v-model="draft.description" label="Description" variant="outlined" density="comfortable" :rules="[rules.required]" rows="5" auto-grow /></div></section>
+          <section class="admin-detail-section"><h3>Announcement image</h3><p class="admin-form-help">Optional PNG, JPG, or GIF image, up to 5 MB.</p><div class="admin-image-picker" :class="{ 'admin-image-picker--dragging': isDragging }" @dragover.prevent="isDragging = true" @dragleave="isDragging = false" @drop="onDrop"><input ref="fileInput" type="file" accept="image/png,image/jpeg,image/gif" class="admin-file-input" aria-label="Choose announcement image" @change="onFileChange" /><div v-if="image" class="admin-image-preview"><img :src="image" alt="Announcement image preview" /><v-btn variant="text" color="error" :disabled="busy" @click="removeImage">Remove image</v-btn></div><div v-else class="admin-image-empty"><v-icon icon="mdi-image-plus" size="28" /><span>Choose an image or drop one here</span></div><v-btn variant="outlined" color="primary" :disabled="busy" @click="fileInput?.click()">{{ image ? 'Replace image' : 'Choose image' }}</v-btn></div></section>
+          <section class="admin-detail-section"><h3>Preview</h3><p class="admin-form-help">Unsaved preview · appears on the marketplace after publishing.</p><div class="admin-announcement-preview"><div class="admin-announcement-preview-image"><img v-if="image" :src="image" alt="" /><v-icon v-else icon="mdi-bullhorn" size="28" /></div><div><strong>{{ draft.title || 'Announcement title' }}</strong><p>{{ draft.description || 'Announcement description' }}</p></div></div></section>
+        </v-form>
+      </div>
+      <footer class="admin-drawer-foot"><v-btn variant="outlined" color="primary" :disabled="busy" @click="cancel">Cancel</v-btn><v-btn color="primary" variant="flat" :loading="busy" @click="save">{{ isEditing ? 'Save changes' : 'Publish announcement' }}</v-btn></footer>
+    </div>
+  </v-dialog>
+</template>

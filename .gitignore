@@ -21,4 +21,9 @@ pnpm-debug.log*
 *.njsproj
 *.sln
 *.sw?
-.github
+
+# Local agent and generated verification state
+/.agents/
+/.npm-task-cache/
+/skills-lock.json
+/supabase/.temp/

@@ -431,6 +431,9 @@ watch(logs, () => {
   width: 100%;
   max-width: 100%;
   overflow: hidden;
+  border: 1px solid #d4ddcf !important;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 10px 28px rgba(39, 61, 49, 0.06) !important;
 }
 
 .timeline-container {

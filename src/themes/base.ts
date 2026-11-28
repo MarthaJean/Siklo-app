@@ -98,18 +98,18 @@ export function createLightTheme (primaryColor: string, secondaryColor: string) 
       'accent-lighten-1': adjustColor(primaryColor, 0.4),
 
       // Background and surface colors
-      'background': '#FEFFFE',
-      'surface': secondaryColor,
+      'background': '#F7F5EC',
+      'surface': '#FFFCF5',
       'surface-bright': '#FFFFFF',
-      'surface-light': secondaryColor,
-      'surface-variant': adjustColor(secondaryColor, -0.05),
-      'on-surface-variant': primaryColor,
+      'surface-light': '#F0F1E7',
+      'surface-variant': '#E1EBDD',
+      'on-surface-variant': '#58695E',
 
       // Text colors
       'on-primary': getContrastColor(primaryColor),
       'on-secondary': getContrastColor(secondaryColor),
-      'on-background': '#1C1D1A',
-      'on-surface': '#1C1D1A',
+      'on-background': '#273D31',
+      'on-surface': '#273D31',
 
       // State colors
       'error': '#DC3545',
@@ -161,18 +161,18 @@ export function createDarkTheme (primaryColor: string, secondaryColor: string) {
       'accent-lighten-1': adjustColor(primaryColor, 0.5),
 
       // Dark mode backgrounds
-      'background': '#121212',
-      'surface': '#1E1E1E',
-      'surface-bright': '#2D2D2D',
-      'surface-light': '#2A2A2A',
-      'surface-variant': '#424242',
-      'on-surface-variant': adjustColor(primaryColor, 0.4),
+      'background': '#18231D',
+      'surface': '#223128',
+      'surface-bright': '#2F4134',
+      'surface-light': '#2B3D31',
+      'surface-variant': '#385040',
+      'on-surface-variant': '#B9C9BC',
 
       // Dark mode text colors
       'on-primary': getContrastColor(adjustColor(primaryColor, 0.2)),
       'on-secondary': secondaryColor,
-      'on-background': '#FFFFFF',
-      'on-surface': '#FFFFFF',
+      'on-background': '#F2F6F0',
+      'on-surface': '#F2F6F0',
 
       // State colors for dark mode
       'error': '#FF5722',

@@ -178,6 +178,7 @@
     :elevation="navbarConfig.elevation"
     class="navbar-toolbar"
     fixed
+    app
   >
     <template #prepend>
       <!-- Mobile Hamburger Menu -->
@@ -254,17 +255,12 @@
 .navbar-toolbar {
   position: fixed !important;
   top: 0 !important;
-  left: 280px !important; /* Position to the right of sidebar */
-  right: 0 !important;
-  width: calc(100% - 280px) !important; /* Adjust width to account for sidebar */
   z-index: 1001 !important; /* Above sidebar but below overlays */
 }
 
 /* Responsive behavior for small screens */
 @media (max-width: 959px) {
   .navbar-toolbar {
-    left: 0 !important;
-    width: 100% !important;
     z-index: 1010 !important; /* Higher z-index on mobile for mobile drawer */
   }
 }

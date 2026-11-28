@@ -1,0 +1,9 @@
+.siklo-landing,
+.auth-page {
+  --bot-paper: #f7f5ec;
+  --bot-card: #fffcf5;
+  --bot-sage: #e1ebdd;
+  --bot-ink: #273d31;
+  --bot-muted: #506258;
+  --bot-action: #38684e;
+}

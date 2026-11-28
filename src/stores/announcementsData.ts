@@ -224,13 +224,15 @@ export const useAnnouncementsDataStore = defineStore("announcementsData", () => 
     clearError();
 
     try {
-      const { error: deleteError } = await supabase
+      const { data: deleted, error: deleteError } = await supabase
         .from("announcements")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id")
+        .single();
 
-      if (deleteError) {
-        throw deleteError;
+      if (deleteError || deleted?.id !== id) {
+        throw deleteError || new Error("Announcement was not deleted");
       }
 
       // Remove from local state

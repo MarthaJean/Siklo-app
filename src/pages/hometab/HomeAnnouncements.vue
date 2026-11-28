@@ -54,7 +54,7 @@
         v-model="currentSlide"
         height="400"
         hide-delimiter-background
-        show-arrows="hover"
+        :show-arrows="announcements.length > 1 ? 'hover' : false"
         cycle
         interval="6000"
         class="rounded-lg"
@@ -293,10 +293,13 @@ onMounted(async () => {
 <style scoped>
 .home-announcements {
   width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3vw, 32px);
 }
 
 .announcements-header {
-  padding: 0 16px;
+  padding: 0;
 }
 
 .empty-state {
@@ -317,7 +320,9 @@ onMounted(async () => {
 .announcement-slide {
   position: relative;
   overflow: hidden;
-  border-radius: 12px !important;
+  border: 1px solid #d3dccf !important;
+  border-radius: 14px !important;
+  background: rgb(var(--v-theme-surface));
   transition: transform 0.3s ease;
 }
 
@@ -350,12 +355,7 @@ onMounted(async () => {
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.2) 0%,
-    rgba(0, 0, 0, 0.6) 70%,
-    rgba(0, 0, 0, 0.8) 100%
-  );
+  background: linear-gradient(90deg, transparent 42%, rgba(39, 61, 49, 0.18) 42%, rgba(39, 61, 49, 0.72) 100%);
 }
 
 .slide-content {
@@ -365,18 +365,21 @@ onMounted(async () => {
 }
 
 .content-wrapper {
-  background: rgba(0, 0, 0, 0.3);
+  width: min(58%, 560px);
+  margin-left: auto;
+  background: rgba(255, 252, 245, 0.94);
+  border: 1px solid rgba(39, 61, 49, 0.12);
   border-radius: 12px;
   padding: 24px;
-  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px rgba(39, 61, 49, 0.12);
 }
 
 .slide-title {
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  color: #273d31 !important;
 }
 
 .slide-description {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  color: #58695e !important;
 }
 
 .line-clamp-3 {
@@ -454,6 +457,10 @@ onMounted(async () => {
 }
 
 @media (max-width: 600px) {
+  .content-wrapper {
+    width: 100%;
+    margin-top: auto;
+  }
   .announcements-header {
     padding: 0 8px;
   }
