@@ -6,14 +6,33 @@ import Components from 'unplugin-vue-components/vite'
 import Fonts from 'unplugin-fonts/vite'
 import { VueRouterAutoImports } from 'unplugin-vue-router'
 import VueRouter from 'unplugin-vue-router/vite'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import Layouts from 'vite-plugin-vue-layouts-next'
 import Vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
+import { createAiListingNodeHandler } from './server/aiListingMiddleware.ts'
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const serverEnv = loadEnv(mode, process.cwd(), '')
+  const aiListingMiddleware = createAiListingNodeHandler(() => ({
+    groqApiKey: process.env.GROQ_API_KEY || serverEnv.GROQ_API_KEY,
+    groqModel: process.env.GROQ_MODEL || serverEnv.GROQ_MODEL || 'qwen/qwen3.8-27b',
+    supabaseUrl: process.env.VITE_SUPABASE_URL || serverEnv.VITE_SUPABASE_URL,
+    supabaseAnonKey: process.env.VITE_SUPABASE_ANON_KEY || serverEnv.VITE_SUPABASE_ANON_KEY,
+  }))
+
+  return {
   plugins: [
+    {
+      name: 'siklo-ai-listing-endpoint',
+      configureServer(server) {
+        server.middlewares.use(aiListingMiddleware)
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(aiListingMiddleware)
+      },
+    },
     VueRouter({
       dts: 'src/typed-router.d.ts',
     }),
@@ -95,4 +114,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })

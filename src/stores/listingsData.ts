@@ -74,7 +74,13 @@ type UploadListingImageResult = {
 };
 
 export const useListingsDataStore = defineStore("listingsData", () => {
-  const supabaseImageBaseUrl = import.meta.env.VITE_SUPABASE_IMAGE_URL || "";
+  const configuredImageBaseUrl = String(import.meta.env.VITE_SUPABASE_IMAGE_URL || "").trim();
+  const configuredSupabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const supabaseImageBaseUrl = configuredImageBaseUrl
+    ? `${configuredImageBaseUrl.replace(/\/+$/, "")}/`
+    : configuredSupabaseUrl
+      ? `${configuredSupabaseUrl}/storage/v1/object/public/`
+      : "";
   const listingsImageBaseUrl = supabaseImageBaseUrl
     ? `${supabaseImageBaseUrl}listings/`
     : "";
@@ -246,6 +252,43 @@ export const useListingsDataStore = defineStore("listingsData", () => {
   const loadMoreListings = async () => {
     if (!hasMore.value || loadingMore.value) return;
     await fetchListings(false);
+  };
+
+  // Fetch the complete eligible marketplace catalog so proximity recommendations,
+  // distance-radius filters, and Nearest/Farthest sorting evaluate every listing
+  // rather than only the first page.
+  const fetchAllMarketplaceListings = async () => {
+    loading.value = true;
+    clearError();
+
+    try {
+      const batchSize = 500;
+      const allRows: ListingType[] = [];
+      for (let start = 0; ; start += batchSize) {
+        const { data, error: fetchError } = await supabase
+          .from("listings")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(start, start + batchSize - 1);
+        if (fetchError) throw fetchError;
+        const page = (data || []) as ListingType[];
+        allRows.push(...page);
+        if (page.length < batchSize) break;
+      }
+
+      const normalized = allRows
+        .filter((listing) => !listing.archived_at)
+        .map(mapListingImageUrl);
+      listings.value = normalized;
+      hasMore.value = false;
+      currentPage.value = Math.ceil(normalized.length / pageSize.value);
+      await fetchPurchaseEligibility(normalized.map((listing) => listing.id));
+    } catch (err) {
+      handleError(err, "Failed to fetch marketplace listings");
+    } finally {
+      loading.value = false;
+    }
   };
 
   // Fetch listing by ID
@@ -610,6 +653,7 @@ export const useListingsDataStore = defineStore("listingsData", () => {
 
     // Actions
     fetchListings,
+    fetchAllMarketplaceListings,
     loadMoreListings,
     fetchListingById,
     fetchListingsBySellerId,

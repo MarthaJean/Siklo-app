@@ -80,7 +80,7 @@ export default [
       '.nuxt/**',
       '.output/**',
       'public/**',
-      '*.d.ts',
+      '**/*.d.ts',
       'auto-imports.d.ts',
       'components.d.ts',
       'typed-router.d.ts',

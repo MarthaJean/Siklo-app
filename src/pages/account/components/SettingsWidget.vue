@@ -1,16 +1,75 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { useAuthUserStore } from '@/stores/authUser'
 import { supabase } from '@/lib/supabase'
 import { getEmailInitials, getErrorMessage } from '@/utils/helpers'
 import { passwordValidator } from '@/lib/validator'
+import LocationPicker from '@/components/location/LocationPicker.vue'
+import {
+  getLocationPrecisionLabel,
+  type SavedAccountLocation,
+} from '@/utils/userLocation'
 
 const toast = useToast()
+const route = useRoute()
 const authStore = useAuthUserStore()
 defineProps<{ sellerPresentation?: boolean }>()
 
 const activeTab = ref(0)
+const editingLocation = ref(false)
+const savingLocation = ref(false)
+const locationError = ref('')
+const draftLocation = ref<SavedAccountLocation | null>(null)
+const savedLocation = computed(() => authStore.savedLocation)
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'location') {
+      activeTab.value = 1
+      if (!authStore.hasSavedLocation) editingLocation.value = true
+    } else if (tab === 'security') {
+      activeTab.value = 2
+    }
+  },
+  { immediate: true },
+)
+
+const beginEditLocation = () => {
+  draftLocation.value = savedLocation.value ? { ...savedLocation.value } : null
+  locationError.value = ''
+  editingLocation.value = true
+}
+
+const cancelEditLocation = () => {
+  editingLocation.value = false
+  locationError.value = ''
+  draftLocation.value = savedLocation.value ? { ...savedLocation.value } : null
+}
+
+const saveMyLocation = async () => {
+  if (savingLocation.value) return
+  if (!draftLocation.value) {
+    locationError.value = 'Select and confirm your province, city, and location reference before saving.'
+    return
+  }
+  savingLocation.value = true
+  locationError.value = ''
+  try {
+    const result = await authStore.saveAccountLocation(draftLocation.value)
+    if (result.error) {
+      locationError.value = getErrorMessage(result.error)
+      toast.error('Failed to update location: ' + locationError.value)
+      return
+    }
+    editingLocation.value = false
+    toast.success('Saved location updated! Marketplace recommendations will refresh automatically.')
+  } finally {
+    savingLocation.value = false
+  }
+}
 
 const userProfile = ref({
   username: '',
@@ -250,8 +309,9 @@ onMounted(() => {
 
     <v-tabs v-model="activeTab" class="settings-tabs" color="primary" aria-label="Account settings sections">
       <v-tab :value="0" prepend-icon="mdi-account-outline" aria-label="Profile Information"><span class="tab-label-full">Profile Information</span><span class="tab-label-mobile">Profile</span></v-tab>
-      <v-tab :value="1" prepend-icon="mdi-shield-lock-outline">Security</v-tab>
-      <v-tab v-if="hasDeliverySettings" :value="2" prepend-icon="mdi-truck-delivery-outline" aria-label="Delivery Settings"><span class="tab-label-full">Delivery Settings</span><span class="tab-label-mobile">Delivery</span></v-tab>
+      <v-tab :value="1" prepend-icon="mdi-map-marker-account-outline" aria-label="My Location"><span class="tab-label-full">My Location</span><span class="tab-label-mobile">Location</span></v-tab>
+      <v-tab :value="2" prepend-icon="mdi-shield-lock-outline">Security</v-tab>
+      <v-tab v-if="hasDeliverySettings" :value="3" prepend-icon="mdi-truck-delivery-outline" aria-label="Delivery Settings"><span class="tab-label-full">Delivery Settings</span><span class="tab-label-mobile">Delivery</span></v-tab>
     </v-tabs>
     <v-divider />
 
@@ -289,6 +349,85 @@ onMounted(() => {
       </v-tabs-window-item>
 
       <v-tabs-window-item :value="1">
+        <section class="settings-panel" aria-labelledby="my-location-heading">
+          <div class="panel-heading">
+            <div>
+              <p v-if="!sellerPresentation" class="settings-kicker">DISCOVERY REFERENCE</p>
+              <h3 id="my-location-heading">My Location</h3>
+              <p>
+                {{
+                  sellerPresentation
+                    ? 'Your registered account location. Listing pickup localities and private dispatch points remain managed separately.'
+                    : 'Your saved reference location for nearby seller recommendations and distance sorting. Choosing a temporary delivery address at checkout never overwrites this location.'
+                }}
+              </p>
+            </div>
+          </div>
+
+          <div v-if="!editingLocation" class="saved-location-box">
+            <template v-if="savedLocation">
+              <div class="saved-location-row">
+                <v-icon icon="mdi-map-marker-check" size="24" color="primary" aria-hidden="true" />
+                <div class="saved-location-copy">
+                  <strong>{{ savedLocation.formattedAddress }}</strong>
+                  <span v-if="savedLocation.regionName" class="saved-location-meta">{{ savedLocation.regionName }}</span>
+                  <span class="saved-location-badge">
+                    {{ getLocationPrecisionLabel(savedLocation.precision) }}
+                  </span>
+                </div>
+              </div>
+              <div class="form-actions">
+                <v-btn color="primary" variant="flat" prepend-icon="mdi-pencil-outline" @click="beginEditLocation">
+                  Edit location
+                </v-btn>
+              </div>
+            </template>
+            <template v-else>
+              <v-alert type="info" variant="tonal" density="compact" class="mb-4">
+                No saved location yet. Add your location manually or with GPS to prioritize nearby sellers and unlock distance sorting.
+              </v-alert>
+              <div class="form-actions">
+                <v-btn color="primary" variant="flat" prepend-icon="mdi-map-marker-plus-outline" @click="beginEditLocation">
+                  Set my location
+                </v-btn>
+              </div>
+            </template>
+          </div>
+
+          <v-form v-else class="location-edit-form" @submit.prevent="saveMyLocation">
+            <LocationPicker
+              v-model="draftLocation"
+              show-map-by-default
+              required
+              legend="Update your saved location"
+              purpose-text="Select your location manually or use your current GPS location, then review and confirm."
+              :error-message="locationError"
+            />
+            <div class="form-actions mt-4">
+              <v-btn
+                type="submit"
+                color="primary"
+                variant="flat"
+                :loading="savingLocation"
+                :disabled="!draftLocation || savingLocation"
+                prepend-icon="mdi-content-save-outline"
+              >
+                Save location
+              </v-btn>
+              <v-btn
+                variant="outlined"
+                color="primary"
+                :disabled="savingLocation"
+                @click="cancelEditLocation"
+              >
+                Cancel
+              </v-btn>
+            </div>
+          </v-form>
+        </section>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item :value="2">
         <section class="settings-panel" aria-labelledby="security-heading">
           <div class="panel-heading">
             <div>
@@ -387,7 +526,7 @@ onMounted(() => {
           </v-form>
         </section>
       </v-tabs-window-item>
-      <v-tabs-window-item v-if="hasDeliverySettings" :value="2">
+      <v-tabs-window-item v-if="hasDeliverySettings" :value="3">
         <section class="settings-panel delivery-panel" aria-labelledby="delivery-settings-heading">
           <slot name="delivery" />
         </section>
@@ -458,6 +597,37 @@ onMounted(() => {
 .security-form .form-actions { margin-top: 14px; }
 .delivery-panel { padding: 0; }
 .delivery-panel :deep(.delivery-settings) { max-width: none; border: 0; padding: 0 !important; }
+.saved-location-box {
+  padding: 16px;
+  border: 1px solid rgba(var(--v-theme-on-surface), .14);
+  border-radius: 3px;
+  background: rgba(var(--v-theme-surface-variant), .32);
+}
+.saved-location-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.saved-location-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.saved-location-copy strong {
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.saved-location-meta,
+.saved-location-badge {
+  font-size: 12px;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.saved-location-badge {
+  color: rgb(var(--v-theme-primary));
+  font-weight: 600;
+}
 @media (max-width: 600px) {
   .profile-overview { align-items: center; gap: 12px; padding: 13px 15px; }
   .profile-overview h2 { font-size: 22px; }

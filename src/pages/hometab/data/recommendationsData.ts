@@ -1,5 +1,6 @@
 export type RecommendationItem = {
   id: string;
+  listingId?: number;
   title: string;
   subtitle: string;
   tag: string;
@@ -17,6 +18,9 @@ export type RecommendationItem = {
   availableQuantity?: number | null;
   measurementUnit?: string | null;
   locality?: string | null;
+  originLatitude?: number | null;
+  originLongitude?: number | null;
+  approximateDistanceKm?: number | null;
 };
 
 export const recommendations: RecommendationItem[] = [

@@ -9,7 +9,7 @@
                 <p class="section-kicker">THE CIRCULAR MARKET</p>
                 <h1>List of Goods</h1>
                 <p class="results-count" role="status" aria-live="polite">
-                  {{ filteredListings.length }} {{ filteredListings.length === 1 ? "good" : "goods" }} shown{{ listingsStore.hasMore ? ' · More to explore' : '' }}
+                  {{ allFilteredListings.length }} {{ allFilteredListings.length === 1 ? "good" : "goods" }} shown{{ hasMoreVisible ? " · More to explore" : "" }}
                 </p>
               </div>
             </div>
@@ -78,6 +78,28 @@
               </v-btn-toggle>
             </div>
 
+            <MarketplaceLocationBar
+              v-model:max-distance-km="maxDistanceKm"
+              class="mb-4"
+              :nearby-count="authStore.hasSavedLocation ? locatedResultCount : null"
+              @change-location="locationDialogOpen = true"
+            />
+
+            <v-alert
+              v-if="needsLocationForSort"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="discovery-warning mb-3"
+            >
+              <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+                <span>Distance-based sorting requires your saved location. Add it manually or with GPS.</span>
+                <v-btn size="small" color="primary" variant="flat" @click="locationDialogOpen = true">
+                  Set Location
+                </v-btn>
+              </div>
+            </v-alert>
+
             <v-progress-linear
               v-if="isLoading"
               indeterminate
@@ -96,44 +118,80 @@
               {{ message }}
             </v-alert>
 
-            <div v-if="!isLoading && filteredListings.length === 0" class="empty-state" role="status">
-              <v-icon icon="mdi-magnify" size="30" aria-hidden="true" />
-              <h2>No matching goods in this selection</h2>
-              <p>Adjust the filters or load more goods to continue exploring.</p>
+            <div v-if="!isLoading && allFilteredListings.length === 0" class="empty-state" role="status">
+              <v-icon :icon="maxDistanceKm !== null ? 'mdi-map-marker-radius-outline' : 'mdi-magnify'" size="30" aria-hidden="true" />
+              <h2>
+                {{
+                  maxDistanceKm !== null
+                    ? `No sellers found within ${maxDistanceKm} km`
+                    : "No matching goods in this selection"
+                }}
+              </h2>
+              <p>
+                {{
+                  maxDistanceKm !== null
+                    ? "Expand your distance radius or clear filters to discover more sellers."
+                    : "Adjust the filters to continue exploring."
+                }}
+              </p>
+              <div v-if="maxDistanceKm !== null" class="empty-actions">
+                <v-btn
+                  v-if="nextWiderRadius !== null"
+                  variant="outlined"
+                  color="primary"
+                  @click="maxDistanceKm = nextWiderRadius"
+                >
+                  Expand to within {{ nextWiderRadius }} km
+                </v-btn>
+                <v-btn color="primary" variant="flat" @click="maxDistanceKm = null">
+                  Show any distance
+                </v-btn>
+              </div>
             </div>
 
             <div
-              v-if="filteredListings.length > 0"
+              v-if="allFilteredListings.length > 0"
               :class="viewMode === 'map' ? 'discovery-split' : ''"
               :data-view-mode="viewMode"
             >
               <div class="results-panel" aria-label="Marketplace results">
                 <div class="listing-results" :class="{ 'listing-results-map': viewMode === 'map' }">
-                  <div v-for="listing in filteredListings" :key="listing.id" class="listing-entry" :class="{ 'listing-selected': selectedListingId === listing.id }" :data-listing-id="listing.id">
+                  <div
+                    v-for="entry in paginatedListings"
+                    :key="entry.listing.id"
+                    class="listing-entry"
+                    :class="{ 'listing-selected': selectedListingId === entry.listing.id }"
+                    :data-listing-id="entry.listing.id"
+                  >
                     <MarketplaceProductCard
                       :layout="viewMode === 'map' ? 'compact' : 'grid'"
-                      :title="listing.title || 'Untitled listing'"
-                      :image-url="listing.image_url"
-                      :type="listing.type"
-                      :quality="listing.quality"
-                      :price="formatPricePhp(listing.price)"
-                      :unit="purchaseEligibilityFor(listing.id)?.measurementUnit ?? listing.measurement_unit"
-                      :available="purchaseEligibilityFor(listing.id)?.isEligible === true"
-                      :stock="stockLabel(listing.id)"
-                      :locality="localityFor(listing.id) || undefined"
+                      :title="entry.listing.title || 'Untitled listing'"
+                      :image-url="entry.listing.image_url"
+                      :type="entry.listing.type"
+                      :quality="entry.listing.quality"
+                      :price="formatPricePhp(entry.listing.price)"
+                      :unit="purchaseEligibilityFor(entry.listing.id)?.measurementUnit ?? entry.listing.measurement_unit"
+                      :available="purchaseEligibilityFor(entry.listing.id)?.isEligible === true"
+                      :stock="stockLabel(entry.listing.id)"
+                      :locality="entry.localityLabel || undefined"
+                      :distance-label="formatApproximateDistance(entry.distanceKm)"
+                      :distance-unavailable="authStore.hasSavedLocation && entry.distanceKm === null"
                       review-label="No ratings"
-                      @open="openListing(listing)"
+                      @open="openListing(entry)"
                     />
                   </div>
                 </div>
-                <div v-if="listingsStore.hasMore" class="load-more-row">
-                  <v-btn variant="outlined" color="primary" :loading="listingsStore.loadingMore" :disabled="listingsStore.loadingMore" @click="listingsStore.loadMoreListings()">Load more goods</v-btn>
+                <div v-if="hasMoreVisible" class="load-more-row">
+                  <v-btn variant="outlined" color="primary" @click="showMore">
+                    Load more goods ({{ allFilteredListings.length - paginatedListings.length }} remaining)
+                  </v-btn>
                 </div>
               </div>
               <aside v-if="viewMode === 'map'" class="map-panel" aria-label="Marketplace map">
                 <MarketplaceMap
                   :listings="mappedListings"
                   :selected-listing-id="selectedListingId"
+                  :buyer-location="buyerMapMarker"
                   @select="selectListingFromMap"
                 />
                 <div v-if="mappedListings.length === 0" class="map-empty" role="status">
@@ -142,20 +200,9 @@
                   <button type="button" @click="viewMode = 'list'">Browse the list</button>
                 </div>
                 <p class="map-explanation" role="note">
-                  Markers show public city or municipality areas, never dispatch addresses. Goods without a shared locality remain available for purchase.
+                  Markers show public city or municipality areas, never dispatch addresses. Goods without a shared locality remain available under Any distance.
                 </p>
               </aside>
-            </div>
-            <div v-if="!isLoading && filteredListings.length === 0 && listingsStore.hasMore" class="load-more-row">
-              <v-btn
-                variant="outlined"
-                color="primary"
-                :loading="listingsStore.loadingMore"
-                :disabled="listingsStore.loadingMore"
-                @click="listingsStore.loadMoreListings()"
-              >
-                Load more goods
-              </v-btn>
             </div>
           </v-container>
         </section>
@@ -166,7 +213,10 @@
         :recommendation="selectedRecommendation"
         @add-to-cart="handleAddToCart"
         @chat="handleChat"
+        @set-location="locationDialogOpen = true"
       />
+
+      <ChangeLocationDialog v-model="locationDialogOpen" />
     </template>
   </InnerLayoutWrapper>
 </template>
@@ -177,36 +227,71 @@ import { useRoute, useRouter } from "vue-router";
 import InnerLayoutWrapper from "@/layouts/InnerLayoutWrapper.vue";
 import type { RecommendationItem } from "@/pages/hometab/data/recommendationsData";
 import ViewRecommendationsDialog from "@/pages/hometab/dialogs/ViewRecommendationsDialog.vue";
-import { useListingsDataStore, type ListingType } from "@/stores/listingsData";
+import { useAuthUserStore } from "@/stores/authUser";
+import { useListingsDataStore } from "@/stores/listingsData";
 import { useListingPublicLocalitiesStore } from "@/stores/listingPublicLocalities";
 import { useCartDataStore } from "@/stores/cartData";
 import SearchWidget from "@/pages/hometab/components/SearchWidget.vue";
 import MarketplaceProductCard from "@/pages/hometab/components/MarketplaceProductCard.vue";
-import {
-  formatPricePhp,
-} from "@/pages/hometab/utils/helpers";
 import MarketplaceMap from "@/pages/hometab/components/MarketplaceMap.vue";
-import { matchesMarketplaceQuery } from "@/pages/hometab/utils/matchesMarketplaceQuery";
+import MarketplaceLocationBar from "@/components/location/MarketplaceLocationBar.vue";
+import ChangeLocationDialog from "@/components/location/ChangeLocationDialog.vue";
+import { formatPricePhp } from "@/pages/hometab/utils/helpers";
+import {
+  applyProximityDiscovery,
+  DISTANCE_RADIUS_OPTIONS,
+  formatApproximateDistance,
+  type ListingWithProximity,
+  type ProximitySortMode,
+} from "@/utils/proximity";
+import { formatLocationShort } from "@/utils/userLocation";
+
+const PAGE_STEP = 12;
 
 const route = useRoute();
 const router = useRouter();
+const authStore = useAuthUserStore();
 const listingsStore = useListingsDataStore();
 const publicLocalitiesStore = useListingPublicLocalitiesStore();
 const cartStore = useCartDataStore();
+
 const query = ref("");
 const showDialog = ref(false);
-const selectedRecommendation = ref<RecommendationItem | null>(null);
+const locationDialogOpen = ref(false);
 const category = ref("all");
 const selectedLocality = ref<string | null>(null);
 const maximumPrice = ref<number | null>(null);
-const maxPriceInvalid = computed(() => maximumPrice.value !== null && String(maximumPrice.value).trim() !== "" &&
-  (!Number.isFinite(maximumPrice.value) || maximumPrice.value < 0));
-const sort = ref("newest");
+const maxDistanceKm = ref<number | null>(null);
+const maxPriceInvalid = computed(
+  () =>
+    maximumPrice.value !== null &&
+    String(maximumPrice.value).trim() !== "" &&
+    (!Number.isFinite(maximumPrice.value) || maximumPrice.value < 0),
+);
+const sort = ref<ProximitySortMode>(
+  authStore.hasSavedLocation ? "recommended" : "newest",
+);
 const viewMode = ref<"list" | "map">("list");
 const selectedListingId = ref<number | null>(null);
-const isLoading = computed(() => listingsStore.loading || publicLocalitiesStore.loading);
+const dialogListingId = ref<number | null>(null);
+const visibleLimit = ref(PAGE_STEP);
+
+const isLoading = computed(
+  () => listingsStore.loading || publicLocalitiesStore.loading,
+);
+
+const needsLocationForSort = computed(
+  () =>
+    !authStore.hasSavedLocation &&
+    (sort.value === "recommended" ||
+      sort.value === "nearest" ||
+      sort.value === "farthest"),
+);
+
 const discoveryMessages = computed(() => {
-  const messages = [listingsStore.error, listingsStore.eligibilityError].filter(Boolean);
+  const messages = [listingsStore.error, listingsStore.eligibilityError].filter(
+    Boolean,
+  );
   if (publicLocalitiesStore.error) {
     const errorCode = publicLocalitiesStore.error.includes("PGRST205")
       ? " (PGRST205)"
@@ -217,81 +302,149 @@ const discoveryMessages = computed(() => {
   }
   return messages;
 });
+
 const sortOptions = [
+  { title: "Recommended nearby", value: "recommended" },
+  { title: "Nearest first", value: "nearest" },
+  { title: "Farthest first", value: "farthest" },
   { title: "Newest first", value: "newest" },
   { title: "Price: low to high", value: "price-asc" },
   { title: "Price: high to low", value: "price-desc" },
 ];
 
-const activeListings = computed(() => listingsStore.listings.filter(
-  (listing) => listing.status?.toLowerCase() === "active",
-));
+const localityByListingId = computed(
+  () =>
+    new Map(
+      publicLocalitiesStore.localities.map((entry) => [
+        entry.listing_id,
+        entry,
+      ]),
+    ),
+);
+
+const eligibleListingIds = computed(() => {
+  const ids = new Set<number>();
+  for (const [idStr, eligibility] of Object.entries(
+    listingsStore.eligibilityByListingId,
+  )) {
+    if (eligibility?.isEligible) ids.add(Number(idStr));
+  }
+  return ids;
+});
+
+const activeListings = computed(() =>
+  listingsStore.listings.filter(
+    (listing) => listing.status?.toLowerCase() === "active",
+  ),
+);
 
 const categoryOptions = computed(() => [
   { title: "All categories", value: "all" },
-  ...Array.from(new Set(activeListings.value.map((listing) => listing.type).filter((type): type is string => Boolean(type))))
+  ...Array.from(
+    new Set(
+      activeListings.value
+        .map((listing) => listing.type)
+        .filter((type): type is string => Boolean(type)),
+    ),
+  )
     .sort((a, b) => a.localeCompare(b))
     .map((type) => ({ title: type, value: type })),
 ]);
 
 const localityOptions = computed(() => [
   { title: "All locations", value: "" },
-  ...Array.from(new Map(
-    publicLocalitiesStore.localities.map((entry) => [
-      `${entry.pickup_locality}, ${entry.pickup_province}`,
-      { title: `${entry.pickup_locality}, ${entry.pickup_province}`, value: `${entry.pickup_locality}, ${entry.pickup_province}` },
-    ]),
-  ).values()).sort((a, b) => a.title.localeCompare(b.title)),
+  ...Array.from(
+    new Map(
+      publicLocalitiesStore.localities.map((entry) => [
+        `${entry.pickup_locality}, ${entry.pickup_province}`,
+        {
+          title: `${entry.pickup_locality}, ${entry.pickup_province}`,
+          value: `${entry.pickup_locality}, ${entry.pickup_province}`,
+        },
+      ]),
+    ).values(),
+  ).sort((a, b) => a.title.localeCompare(b.title)),
 ]);
 
-const visibleListings = computed(() => {
-  const validMaximumPrice = maximumPrice.value !== null &&
-    Number.isFinite(maximumPrice.value) && maximumPrice.value >= 0
-    ? maximumPrice.value
-    : null;
-  const filtered = activeListings.value.filter((listing) => {
-    const matchesTerm = matchesMarketplaceQuery(query.value, [listing.title, listing.description, listing.type]);
-    const matchesCategory = category.value === "all" || listing.type === category.value;
-    const locality = publicLocalitiesStore.localities.find((entry) => entry.listing_id === listing.id);
-    const matchesLocality = !selectedLocality.value || Boolean(
-      locality && `${locality.pickup_locality}, ${locality.pickup_province}` === selectedLocality.value,
-    );
-    const matchesPrice = validMaximumPrice === null ||
-      (listing.price !== null && listing.price <= validMaximumPrice);
-    return matchesTerm && matchesCategory && matchesLocality && matchesPrice;
-  });
+const buyerPoint = computed(() =>
+  authStore.savedLocation
+    ? {
+        latitude: authStore.savedLocation.latitude,
+        longitude: authStore.savedLocation.longitude,
+      }
+    : null,
+);
 
-  if (sort.value === "price-asc") {
-    filtered.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-  } else if (sort.value === "price-desc") {
-    filtered.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
-  } else {
-    filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  }
-  return filtered;
-});
+const buyerMapMarker = computed(() =>
+  authStore.savedLocation
+    ? {
+        latitude: authStore.savedLocation.latitude,
+        longitude: authStore.savedLocation.longitude,
+        label: formatLocationShort(authStore.savedLocation),
+      }
+    : null,
+);
 
-const filteredListings = visibleListings;
+const allFilteredListings = computed(() =>
+  applyProximityDiscovery(activeListings.value, {
+    buyerPoint: buyerPoint.value,
+    localityByListingId: localityByListingId.value,
+    sort: sort.value,
+    maxDistanceKm: maxDistanceKm.value,
+    query: query.value,
+    category: category.value,
+    selectedLocality: selectedLocality.value,
+    maxPrice: maximumPrice.value,
+    activeOnly: true,
+    eligibleListingIds: eligibleListingIds.value,
+  }),
+);
 
-const mappedListings = computed(() => {
-  const byId = new Map(publicLocalitiesStore.localities.map((entry) => [entry.listing_id, entry]));
-  return filteredListings.value.flatMap((listing) => {
-    const locality = byId.get(listing.id);
-    if (!locality) return [];
-    return [{
-      id: listing.id,
-      locality: locality.pickup_locality,
-      localityType: locality.pickup_locality_type,
-      province: locality.pickup_province,
-      title: listing.title || "Untitled listing",
-    }];
-  });
-});
+const locatedResultCount = computed(
+  () =>
+    allFilteredListings.value.filter((item) => item.distanceKm !== null).length,
+);
 
-const localityFor = (listingId: number) => {
-  const locality = publicLocalitiesStore.localities.find((entry) => entry.listing_id === listingId);
-  return locality ? `${locality.pickup_locality}, ${locality.pickup_province}` : "";
+const paginatedListings = computed(() =>
+  viewMode.value === "map"
+    ? allFilteredListings.value
+    : allFilteredListings.value.slice(0, visibleLimit.value),
+);
+
+const hasMoreVisible = computed(
+  () =>
+    viewMode.value !== "map" &&
+    visibleLimit.value < allFilteredListings.value.length,
+);
+
+const showMore = () => {
+  visibleLimit.value += PAGE_STEP;
 };
+
+const nextWiderRadius = computed<number | null>(() => {
+  if (maxDistanceKm.value === null) return null;
+  const radii = DISTANCE_RADIUS_OPTIONS.map((opt) => opt.value).filter(
+    (v): v is number => v !== null,
+  );
+  return radii.find((r) => r > maxDistanceKm.value!) ?? null;
+});
+
+const mappedListings = computed(() =>
+  allFilteredListings.value.flatMap((entry) => {
+    const locality = localityByListingId.value.get(entry.listing.id);
+    if (!locality) return [];
+    return [
+      {
+        id: entry.listing.id,
+        locality: locality.pickup_locality,
+        localityType: locality.pickup_locality_type,
+        province: locality.pickup_province,
+        title: entry.listing.title || "Untitled listing",
+        distanceKm: entry.distanceKm,
+      },
+    ];
+  }),
+);
 
 const purchaseEligibilityFor = (listingId: number) =>
   listingsStore.purchaseEligibilityFor(listingId);
@@ -299,45 +452,87 @@ const purchaseEligibilityFor = (listingId: number) =>
 const stockLabel = (listingId: number) => {
   const eligibility = purchaseEligibilityFor(listingId);
   if (!eligibility) return "Availability unverified";
-  if (eligibility.availableQuantity === null || eligibility.availableQuantity === undefined) return "Stock unavailable";
+  if (
+    eligibility.availableQuantity === null ||
+    eligibility.availableQuantity === undefined
+  ) {
+    return "Stock unavailable";
+  }
   const unit = eligibility.measurementUnit || "unit";
   return `${eligibility.availableQuantity} ${eligibility.availableQuantity === 1 ? unit : `${unit}s`} available`;
 };
 
-const toRecommendation = (listing: ListingType): RecommendationItem => ({
-  id: `listing-${listing.id}`,
-  title: listing.title || "Untitled listing",
-  subtitle: listing.description || listing.type || "Community listing",
-  tag: listing.type || "Listing",
-  icon: "mdi-recycle",
-  image_url: listing.image_url || "",
-  sellerId: listing.seller_id || undefined,
-  status: listing.status || "active",
-  quality: listing.quality || "standard",
-  price: listing.price ?? null,
-  rating: 0,
-  reviews: 0,
-  purchaseEligible: purchaseEligibilityFor(listing.id)?.isEligible === true,
-  purchaseMessage: purchaseEligibilityFor(listing.id)?.reasonMessage ?? "Checking purchase availability.",
-  availableQuantity: purchaseEligibilityFor(listing.id)?.availableQuantity ?? null,
-  measurementUnit: purchaseEligibilityFor(listing.id)?.measurementUnit ?? listing.measurement_unit,
-  locality: localityFor(listing.id) || null,
+const toRecommendation = (entry: ListingWithProximity): RecommendationItem => {
+  const { listing, origin, localityLabel, distanceKm } = entry;
+  return {
+    id: `listing-${listing.id}`,
+    listingId: listing.id,
+    title: listing.title || "Untitled listing",
+    subtitle: listing.description || listing.type || "Community listing",
+    tag: listing.type || "Listing",
+    icon: "mdi-recycle",
+    image_url: listing.image_url || "",
+    sellerId: listing.seller_id || undefined,
+    status: listing.status || "active",
+    quality: listing.quality || "standard",
+    price: listing.price ?? null,
+    rating: 0,
+    reviews: 0,
+    purchaseEligible: purchaseEligibilityFor(listing.id)?.isEligible === true,
+    purchaseMessage:
+      purchaseEligibilityFor(listing.id)?.reasonMessage ??
+      "Checking purchase availability.",
+    availableQuantity:
+      purchaseEligibilityFor(listing.id)?.availableQuantity ?? null,
+    measurementUnit:
+      purchaseEligibilityFor(listing.id)?.measurementUnit ??
+      listing.measurement_unit,
+    locality: localityLabel,
+    originLatitude: origin?.latitude ?? null,
+    originLongitude: origin?.longitude ?? null,
+    approximateDistanceKm: distanceKm,
+  };
+};
+
+const selectedRecommendation = computed<RecommendationItem | null>(() => {
+  if (dialogListingId.value === null) return null;
+  const entry = allFilteredListings.value.find(
+    (item) => item.listing.id === dialogListingId.value,
+  );
+  if (entry) return toRecommendation(entry);
+
+  const fallback = listingsStore.listings.find(
+    (item) => item.id === dialogListingId.value,
+  );
+  if (!fallback) return null;
+  const computedEntry = applyProximityDiscovery([fallback], {
+    buyerPoint: buyerPoint.value,
+    localityByListingId: localityByListingId.value,
+    sort: "newest",
+  })[0];
+  return computedEntry ? toRecommendation(computedEntry) : null;
 });
 
-const openListing = (listing: ListingType) => {
-  selectedListingId.value = listing.id;
-  selectedRecommendation.value = toRecommendation(listing);
+const openListing = (entry: ListingWithProximity) => {
+  selectedListingId.value = entry.listing.id;
+  dialogListingId.value = entry.listing.id;
   showDialog.value = true;
 };
 
 const selectListingFromMap = (listingId: number) => {
-  const listing = filteredListings.value.find((entry) => entry.id === listingId);
-  if (!listing) return;
+  const entry = allFilteredListings.value.find(
+    (item) => item.listing.id === listingId,
+  );
+  if (!entry) return;
   selectedListingId.value = listingId;
   if (window.matchMedia("(max-width: 800px)").matches) {
-    openListing(listing);
+    openListing(entry);
   } else {
-    void nextTick(() => document.querySelector(`[data-listing-id="${listingId}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    void nextTick(() =>
+      document
+        .querySelector(`[data-listing-id="${listingId}"]`)
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
   }
 };
 
@@ -355,17 +550,27 @@ watch(
     if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) return;
     const id = Number(value);
     if (!Number.isSafeInteger(id)) return;
-    const listing = listingsStore.listings.find((item) => item.id === id) ?? await listingsStore.fetchListingById(id);
+    const listing =
+      listingsStore.listings.find((item) => item.id === id) ??
+      (await listingsStore.fetchListingById(id));
     if (listing && route.query.listing === value) {
       await listingsStore.fetchPurchaseEligibility([id]);
-      openListing(listing);
+      selectedListingId.value = listing.id;
+      dialogListingId.value = listing.id;
+      showDialog.value = true;
     }
   },
   { immediate: true },
 );
 
 const handleAddToCart = (item: RecommendationItem) => {
-  if (item.price === null || item.price === undefined || item.purchaseEligible !== true) return;
+  if (
+    item.price === null ||
+    item.price === undefined ||
+    item.purchaseEligible !== true
+  ) {
+    return;
+  }
 
   showDialog.value = false;
   const existing = cartStore.getItemById(item.id);
@@ -399,18 +604,27 @@ const handleChat = (item: RecommendationItem) => {
   }
 };
 
+watch([query, category, selectedLocality, maximumPrice, maxDistanceKm, sort], () => {
+  visibleLimit.value = PAGE_STEP;
+});
+
+watch(
+  () => authStore.hasSavedLocation,
+  (hasLocation, hadLocation) => {
+    if (hasLocation && !hadLocation && sort.value === "newest") {
+      sort.value = "recommended";
+    }
+  },
+);
+
 onMounted(() => {
   void Promise.all([
-    listingsStore.fetchListings(true),
+    listingsStore.fetchAllMarketplaceListings(),
     publicLocalitiesStore.fetchPublicLocalities(),
   ]).catch((cause: unknown) => {
     console.error("Failed to load marketplace discovery data", cause);
   });
   window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
-});
-
-watch(sort, (value) => {
-  void listingsStore.fetchListings(true, value as "newest" | "price-asc" | "price-desc");
 });
 </script>
 
@@ -421,7 +635,7 @@ watch(sort, (value) => {
 .section-kicker { margin: 0 0 5px; color: rgb(var(--v-theme-primary)); font-size: 10px; font-weight: 800; letter-spacing: .14em; }
 .results-heading h1 { margin: 0; color: rgb(var(--v-theme-on-surface)); font-family: Georgia, serif; font-size: clamp(29px, 3vw, 38px); font-weight: 500; line-height: 1.12; }
 .results-count { margin: 7px 0 0; color: rgb(var(--v-theme-on-surface-variant)); font-size: 13px; }
-.discovery-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 1.3fr) minmax(0, .85fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; margin-bottom: 22px; padding: 16px; border: 1px solid rgba(var(--v-theme-on-surface), .12); background: rgb(var(--v-theme-surface)); }
+.discovery-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 1.3fr) minmax(0, .85fr) minmax(0, 1.05fr) auto; align-items: end; gap: 10px; margin-bottom: 12px; padding: 16px; border: 1px solid rgba(var(--v-theme-on-surface), .12); background: rgb(var(--v-theme-surface)); }
 .discovery-toolbar > * { min-width: 0; }
 .search-control { grid-column: 1 / -1; }
 .filter-label { grid-column: 1 / -1; margin-top: 4px; color: rgb(var(--v-theme-on-surface-variant)); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
@@ -440,11 +654,11 @@ watch(sort, (value) => {
 .empty-state { padding: 46px 20px; border: 1px solid rgba(var(--v-theme-on-surface), .12); color: rgb(var(--v-theme-on-surface-variant)); text-align: center; }
 .empty-state h2 { margin: 10px 0 3px; color: rgb(var(--v-theme-on-surface)); font-family: Georgia, serif; font-size: 24px; font-weight: 500; }
 .empty-state p { margin: 0; font-size: 13px; }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
 .discovery-split { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: 14px; align-items: stretch; height: clamp(460px, calc(100dvh - 275px), 760px); }
 .discovery-split .results-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1px 7px 4px 1px; scrollbar-color: rgba(var(--v-theme-on-surface), .32) transparent; }
 .listing-results-map { grid-template-columns: 1fr; gap: 10px; }
-.map-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 8px; }
-.map-panel { position: relative; }
+.map-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 8px; position: relative; }
 .map-empty { position: absolute; z-index: 500; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 4px; max-width: min(260px, calc(100% - 80px)); padding: 11px 13px; border: 1px solid rgba(var(--v-theme-on-surface), .16); background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); font-size: 12px; box-shadow: 0 3px 12px rgba(0, 0, 0, .1); }
 .map-empty span { color: rgb(var(--v-theme-on-surface-variant)); }
 .map-empty button { align-self: start; min-height: 34px; padding: 0; color: rgb(var(--v-theme-primary)); font-weight: 700; text-decoration: underline; }

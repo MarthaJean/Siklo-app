@@ -18,6 +18,27 @@
       />
     </div>
 
+    <MarketplaceLocationBar
+      v-model:max-distance-km="maxDistanceKm"
+      :nearby-count="authStore.hasSavedLocation ? locatedResultCount : null"
+      @change-location="locationDialogOpen = true"
+    />
+
+    <v-alert
+      v-if="needsLocationForSort"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="mt-3"
+    >
+      <div class="d-flex flex-wrap align-center justify-space-between ga-2">
+        <span>Set your location to sort goods by proximity and prioritize nearby sellers.</span>
+        <v-btn size="small" color="primary" variant="flat" @click="locationDialogOpen = true">
+          Set Location
+        </v-btn>
+      </div>
+    </v-alert>
+
     <nav class="category-strip" aria-label="Filter listings by category">
       <span class="category-label" aria-hidden="true">MATERIALS</span>
       <button
@@ -34,11 +55,11 @@
     <section aria-labelledby="latest-listings-heading" class="marketplace-section">
       <div class="listings-header">
         <div class="listings-heading">
-          <p class="section-kicker">FRESH FROM THE MARKET</p>
-          <h2 id="latest-listings-heading">The latest goods</h2>
+          <p class="section-kicker">{{ sectionKicker }}</p>
+          <h2 id="latest-listings-heading">{{ sectionHeading }}</h2>
         </div>
         <div class="listings-count">
-          <span class="listing-count-badge">{{ visibleListings.length }} {{ visibleListings.length === 1 ? "listing" : "listings" }}</span>
+          <span class="listing-count-badge">{{ allFilteredListings.length }} {{ allFilteredListings.length === 1 ? "listing" : "listings" }}</span>
         </div>
       </div>
 
@@ -55,31 +76,53 @@
         {{ listingsStore.error }}
       </v-alert>
 
-      <div v-if="listingsStore.isLoading" class="listing-feedback" role="status">Loading marketplace goods…</div>
-      <div v-else-if="visibleListings.length === 0 && !listingsStore.hasError" class="listing-feedback" role="status">
-        No goods in this selection. Choose another category.
-        <v-btn v-if="listingsStore.hasMore" variant="outlined" color="primary" :loading="listingsStore.loadingMore" @click="listingsStore.loadMoreListings()">Load more goods</v-btn>
+      <div v-if="isLoading" class="listing-feedback" role="status">Loading marketplace goods…</div>
+      <div v-else-if="allFilteredListings.length === 0 && !listingsStore.hasError" class="listing-feedback" role="status">
+        <template v-if="maxDistanceKm !== null">
+          <p class="mb-3">
+            No sellers found within {{ maxDistanceKm }} km of your saved location for this selection.
+          </p>
+          <div class="d-flex flex-wrap ga-2">
+            <v-btn
+              v-if="nextWiderRadius !== null"
+              variant="outlined"
+              color="primary"
+              @click="maxDistanceKm = nextWiderRadius"
+            >
+              Expand to within {{ nextWiderRadius }} km
+            </v-btn>
+            <v-btn color="primary" variant="flat" @click="maxDistanceKm = null">
+              Show any distance
+            </v-btn>
+          </div>
+        </template>
+        <template v-else>
+          No goods in this selection. Choose another category.
+        </template>
       </div>
       <div v-else-if="visibleListings.length > 0">
         <div class="listings-grid">
           <MarketplaceProductCard
-            v-for="listing in visibleListings"
-            :key="listing.id"
-            :title="listing.title || 'Untitled Listing'"
-            :image-url="listing.image_url"
-            :type="listing.type"
-            :quality="listing.quality"
-            :price="formatPricePhp(listing.price)"
-            :unit="purchaseEligibilityFor(listing.id)?.measurementUnit ?? null"
-            :available="purchaseEligibilityFor(listing.id)?.isEligible === true"
-            :stock="purchaseEligibilityFor(listing.id)?.isEligible ? stockLabel(listing.id) : purchaseEligibilityFor(listing.id) ? 'Not available to order' : 'Availability unverified'"
-            :review-label="getRatingCountLabel(listingRatings, listing.id)"
-            @open="openListing(listing)"
+            v-for="entry in visibleListings"
+            :key="entry.listing.id"
+            :title="entry.listing.title || 'Untitled Listing'"
+            :image-url="entry.listing.image_url"
+            :type="entry.listing.type"
+            :quality="entry.listing.quality"
+            :price="formatPricePhp(entry.listing.price)"
+            :unit="purchaseEligibilityFor(entry.listing.id)?.measurementUnit ?? entry.listing.measurement_unit ?? null"
+            :available="purchaseEligibilityFor(entry.listing.id)?.isEligible === true"
+            :stock="purchaseEligibilityFor(entry.listing.id)?.isEligible ? stockLabel(entry.listing.id) : purchaseEligibilityFor(entry.listing.id) ? 'Not available to order' : 'Availability unverified'"
+            :review-label="getRatingCountLabel(listingRatings, entry.listing.id)"
+            :locality="entry.localityLabel || undefined"
+            :distance-label="formatApproximateDistance(entry.distanceKm)"
+            :distance-unavailable="authStore.hasSavedLocation && entry.distanceKm === null"
+            @open="openListing(entry)"
           />
         </div>
-        <div v-if="listingsStore.hasMore" class="load-more-row">
-          <v-btn variant="outlined" color="primary" :loading="listingsStore.loadingMore" @click="listingsStore.loadMoreListings()">
-            Load more goods
+        <div v-if="hasMoreVisible" class="load-more-row">
+          <v-btn variant="outlined" color="primary" @click="showMore">
+            Load more goods ({{ allFilteredListings.length - visibleListings.length }} remaining)
           </v-btn>
         </div>
       </div>
@@ -89,7 +132,10 @@
         :recommendation="selectedRecommendation"
         @add-to-cart="handleAddToCart"
         @chat="handleChat"
+        @set-location="locationDialogOpen = true"
       />
+
+      <ChangeLocationDialog v-model="locationDialogOpen" />
     </section>
   </div>
 </template>
@@ -97,35 +143,114 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import { useAuthUserStore } from "@/stores/authUser";
 import { useListingsDataStore } from "@/stores/listingsData";
-import type { ListingSort } from "@/stores/listingsData";
+import { useListingPublicLocalitiesStore } from "@/stores/listingPublicLocalities";
 import { useCartDataStore } from "@/stores/cartData";
 import { useTransactionsDataStore } from "@/stores/transactionsData";
 import ViewRecommendationsDialog from "@/pages/hometab/dialogs/ViewRecommendationsDialog.vue";
 import SearchWidget from "@/pages/hometab/components/SearchWidget.vue";
 import MarketplaceProductCard from "@/pages/hometab/components/MarketplaceProductCard.vue";
+import MarketplaceLocationBar from "@/components/location/MarketplaceLocationBar.vue";
+import ChangeLocationDialog from "@/components/location/ChangeLocationDialog.vue";
 import type { RecommendationItem } from "@/pages/hometab/data/recommendationsData";
 import {
   formatPricePhp,
   getRatingCountLabel,
   getRatingValue,
 } from "@/pages/hometab/utils/helpers";
+import {
+  applyProximityDiscovery,
+  DISTANCE_RADIUS_OPTIONS,
+  formatApproximateDistance,
+  type ListingWithProximity,
+  type ProximitySortMode,
+} from "@/utils/proximity";
+
+const PAGE_STEP = 12;
 
 const router = useRouter();
+const authStore = useAuthUserStore();
 const listingsStore = useListingsDataStore();
+const publicLocalitiesStore = useListingPublicLocalitiesStore();
 const transactionsStore = useTransactionsDataStore();
 const cartStore = useCartDataStore();
+
 const showDialog = ref(false);
-const selectedRecommendation = ref<RecommendationItem | null>(null);
+const locationDialogOpen = ref(false);
+const selectedListingId = ref<number | null>(null);
 
 const category = ref("all");
-const sort = ref<ListingSort>("newest");
+const maxDistanceKm = ref<number | null>(null);
+const sort = ref<ProximitySortMode>(
+  authStore.hasSavedLocation ? "recommended" : "newest",
+);
+const visibleLimit = ref(PAGE_STEP);
 
 const sortOptions = [
+  { title: "Recommended nearby", value: "recommended" },
+  { title: "Nearest first", value: "nearest" },
+  { title: "Farthest first", value: "farthest" },
   { title: "Newest first", value: "newest" },
   { title: "Price: low to high", value: "price-asc" },
   { title: "Price: high to low", value: "price-desc" },
 ];
+
+const isLoading = computed(
+  () => listingsStore.isLoading || publicLocalitiesStore.loading,
+);
+
+const needsLocationForSort = computed(
+  () =>
+    !authStore.hasSavedLocation &&
+    (sort.value === "recommended" ||
+      sort.value === "nearest" ||
+      sort.value === "farthest"),
+);
+
+const sectionKicker = computed(() => {
+  if (
+    authStore.hasSavedLocation &&
+    (sort.value === "recommended" || sort.value === "nearest")
+  ) {
+    return "RECOMMENDED NEARBY";
+  }
+  return "FRESH FROM THE MARKET";
+});
+
+const sectionHeading = computed(() => {
+  if (
+    authStore.hasSavedLocation &&
+    (sort.value === "recommended" || sort.value === "nearest")
+  ) {
+    return maxDistanceKm.value !== null
+      ? `Goods within ${maxDistanceKm.value} km`
+      : "Goods near you";
+  }
+  return "The latest goods";
+});
+
+const localityByListingId = computed(
+  () =>
+    new Map(
+      publicLocalitiesStore.localities.map((entry) => [
+        entry.listing_id,
+        entry,
+      ]),
+    ),
+);
+
+const eligibleListingIds = computed(() => {
+  const ids = new Set<number>();
+  for (const [idStr, eligibility] of Object.entries(
+    listingsStore.eligibilityByListingId,
+  )) {
+    if (eligibility?.isEligible) {
+      ids.add(Number(idStr));
+    }
+  }
+  return ids;
+});
 
 const categoryOptions = computed(() => {
   const types = new Set<string>();
@@ -142,30 +267,48 @@ const categoryOptions = computed(() => {
   ];
 });
 
-const visibleListings = computed(() => {
-  const filtered =
-    category.value === "all"
-      ? [...listingsStore.listings]
-      : listingsStore.listings.filter(
-          (listing) => listing.type === category.value,
-        );
+const buyerPoint = computed(() =>
+  authStore.savedLocation
+    ? {
+        latitude: authStore.savedLocation.latitude,
+        longitude: authStore.savedLocation.longitude,
+      }
+    : null,
+);
 
-  if (sort.value === "price-asc") {
-    filtered.sort(
-      (a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY),
-    );
-  } else if (sort.value === "price-desc") {
-    filtered.sort(
-      (a, b) => (b.price ?? Number.NEGATIVE_INFINITY) - (a.price ?? Number.NEGATIVE_INFINITY),
-    );
-  } else {
-    filtered.sort(
-      (a, b) =>
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-    );
-  }
+const allFilteredListings = computed(() =>
+  applyProximityDiscovery(listingsStore.listings, {
+    buyerPoint: buyerPoint.value,
+    localityByListingId: localityByListingId.value,
+    sort: sort.value,
+    maxDistanceKm: maxDistanceKm.value,
+    category: category.value,
+    eligibleListingIds: eligibleListingIds.value,
+  }),
+);
 
-  return filtered;
+const locatedResultCount = computed(
+  () => allFilteredListings.value.filter((item) => item.distanceKm !== null).length,
+);
+
+const visibleListings = computed(() =>
+  allFilteredListings.value.slice(0, visibleLimit.value),
+);
+
+const hasMoreVisible = computed(
+  () => visibleLimit.value < allFilteredListings.value.length,
+);
+
+const showMore = () => {
+  visibleLimit.value += PAGE_STEP;
+};
+
+const nextWiderRadius = computed<number | null>(() => {
+  if (maxDistanceKm.value === null) return null;
+  const radii = DISTANCE_RADIUS_OPTIONS.map((opt) => opt.value).filter(
+    (v): v is number => v !== null,
+  );
+  return radii.find((r) => r > maxDistanceKm.value!) ?? null;
 });
 
 const listingRatings = computed(() => {
@@ -200,9 +343,11 @@ const stockLabel = (listingId: number) => {
   return `${eligibility.availableQuantity} ${eligibility.availableQuantity === 1 ? unit : `${unit}s`} available`;
 };
 
-const openListing = (listing: (typeof listingsStore.listings)[number]) => {
-  selectedRecommendation.value = {
+const toRecommendation = (entry: ListingWithProximity): RecommendationItem => {
+  const { listing, origin, localityLabel, distanceKm } = entry;
+  return {
     id: `listing-${listing.id}`,
+    listingId: listing.id,
     title: listing.title || "Untitled Listing",
     subtitle: listing.description || listing.type || "Community listing",
     tag: listing.type || "Listing",
@@ -215,10 +360,44 @@ const openListing = (listing: (typeof listingsStore.listings)[number]) => {
     rating: getRatingValue(listingRatings.value, listing.id),
     reviews: listingRatings.value.get(listing.id)?.count || 0,
     purchaseEligible: purchaseEligibilityFor(listing.id)?.isEligible === true,
-    purchaseMessage: purchaseEligibilityFor(listing.id)?.reasonMessage ?? "Checking purchase availability.",
-    availableQuantity: purchaseEligibilityFor(listing.id)?.availableQuantity ?? null,
-    measurementUnit: purchaseEligibilityFor(listing.id)?.measurementUnit ?? null,
+    purchaseMessage:
+      purchaseEligibilityFor(listing.id)?.reasonMessage ??
+      "Checking purchase availability.",
+    availableQuantity:
+      purchaseEligibilityFor(listing.id)?.availableQuantity ?? null,
+    measurementUnit:
+      purchaseEligibilityFor(listing.id)?.measurementUnit ??
+      listing.measurement_unit ??
+      null,
+    locality: localityLabel,
+    originLatitude: origin?.latitude ?? null,
+    originLongitude: origin?.longitude ?? null,
+    approximateDistanceKm: distanceKm,
   };
+};
+
+// Reactive to Buyer location updates even while the product dialog is open.
+const selectedRecommendation = computed<RecommendationItem | null>(() => {
+  if (selectedListingId.value === null) return null;
+  const entry = allFilteredListings.value.find(
+    (item) => item.listing.id === selectedListingId.value,
+  );
+  if (entry) return toRecommendation(entry);
+
+  const fallbackListing = listingsStore.listings.find(
+    (item) => item.id === selectedListingId.value,
+  );
+  if (!fallbackListing) return null;
+  const fallbackEntry = applyProximityDiscovery([fallbackListing], {
+    buyerPoint: buyerPoint.value,
+    localityByListingId: localityByListingId.value,
+    sort: "newest",
+  })[0];
+  return fallbackEntry ? toRecommendation(fallbackEntry) : null;
+});
+
+const openListing = (entry: ListingWithProximity) => {
+  selectedListingId.value = entry.listing.id;
   showDialog.value = true;
 };
 
@@ -256,12 +435,26 @@ const handleChat = (item: RecommendationItem) => {
   }
 };
 
-onMounted(async () => {
-  await listingsStore.fetchListings(true);
-  await transactionsStore.fetchTransactions(true);
+watch([category, sort, maxDistanceKm], () => {
+  visibleLimit.value = PAGE_STEP;
 });
 
-watch(sort, (value) => { void listingsStore.fetchListings(true, value); });
+watch(
+  () => authStore.hasSavedLocation,
+  (hasLocation, hadLocation) => {
+    if (hasLocation && !hadLocation && sort.value === "newest") {
+      sort.value = "recommended";
+    }
+  },
+);
+
+onMounted(async () => {
+  await Promise.all([
+    listingsStore.fetchAllMarketplaceListings(),
+    publicLocalitiesStore.fetchPublicLocalities().catch(() => []),
+    transactionsStore.fetchTransactions(true),
+  ]);
+});
 </script>
 
 <style scoped>
@@ -271,7 +464,7 @@ watch(sort, (value) => { void listingsStore.fetchListings(true, value); });
 
 .discovery-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 184px;
+  grid-template-columns: minmax(0, 1fr) 216px;
   align-items: center;
   gap: 12px;
   padding: 12px 0 0;
@@ -283,7 +476,7 @@ watch(sort, (value) => { void listingsStore.fetchListings(true, value); });
 }
 
 .toolbar-select {
-  width: 184px;
+  width: 216px;
 }
 
 .toolbar-select :deep(.v-field) {

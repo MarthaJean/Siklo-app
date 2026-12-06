@@ -3,6 +3,7 @@
 type RouteRequest = {
   destination: { latitude: number; longitude: number };
   sellerIds: string[];
+  listingId?: number;
 };
 
 const corsHeaders = {
@@ -160,6 +161,15 @@ Deno.serve(async (request) => {
   if (listingIds.length) {
     const { data: localityRows } = await admin.from("listing_public_localities").select("listing_id, pickup_locality, pickup_province").in("listing_id", listingIds).eq("publicly_confirmed", true);
     const localityBySeller = new Map<string, { locality: string; province: string }>();
+    const requestedListingId = typeof body.listingId === "number" && Number.isInteger(body.listingId) ? body.listingId : null;
+    // Prioritize the explicitly requested listing's pickup locality when provided.
+    if (requestedListingId !== null) {
+      const matchedRow = (localityRows ?? []).find((row) => row.listing_id === requestedListingId);
+      const matchedSeller = matchedRow ? sellerByListing.get(matchedRow.listing_id) : undefined;
+      if (matchedRow && matchedSeller) {
+        localityBySeller.set(matchedSeller, { locality: matchedRow.pickup_locality, province: matchedRow.pickup_province });
+      }
+    }
     for (const row of localityRows ?? []) {
       const sellerId = sellerByListing.get(row.listing_id);
       if (sellerId && !localityBySeller.has(sellerId)) {

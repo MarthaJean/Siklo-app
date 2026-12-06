@@ -6,14 +6,18 @@ import { useAuthUserStore } from "@/stores/authUser";
 import { usernameValidator } from "@/lib/validator";
 import { getHomeRouteForRole } from "@/utils/navigation";
 import { ROLE_BUYER, ROLE_SELLER } from "@/utils/auth";
+import LocationPicker from "@/components/location/LocationPicker.vue";
+import type { SavedAccountLocation } from "@/utils/userLocation";
 
 const router = useRouter();
 const authStore = useAuthUserStore();
 const checking = ref(true);
 const saving = ref(false);
 const error = ref("");
+const locationError = ref("");
 const username = ref("");
 const accountType = ref<"buyer" | "seller" | null>(null);
+const accountLocation = ref<SavedAccountLocation | null>(null);
 const canComplete = ref(false);
 
 onMounted(async () => {
@@ -48,10 +52,16 @@ onMounted(async () => {
 
 async function completeAccount() {
   if (saving.value || !canComplete.value) return;
+  locationError.value = "";
   const requestedUsername = username.value.trim();
   if (!accountType.value || !requestedUsername || !/^[A-Za-z0-9]/.test(requestedUsername)
       || usernameValidator(requestedUsername) !== true) {
     error.value = "Choose Buyer or Seller and enter a valid, unique username (3–20 characters).";
+    return;
+  }
+  if (!accountLocation.value) {
+    locationError.value = "Select and confirm your location (manually or with GPS) to complete your account.";
+    error.value = "Please confirm your location before continuing.";
     return;
   }
   saving.value = true;
@@ -67,6 +77,13 @@ async function completeAccount() {
     if (refreshError) throw refreshError;
     const current = await authStore.getCurrentUser();
     if (current.error || current.user?.role_id !== data) throw current.error || new Error("Role was not refreshed");
+
+    // Persist the confirmed account location on the newly completed profile.
+    const locationResult = await authStore.saveAccountLocation(accountLocation.value);
+    if (locationResult.error) {
+      console.warn("Account completed, but location could not be saved immediately:", locationResult.error);
+    }
+
     await router.replace(getHomeRouteForRole(data));
   } catch (cause) {
     console.error("Google account completion failed:", cause);
@@ -110,7 +127,17 @@ async function returnToSignIn() {
         <label class="username-label" for="google-username">Username</label>
         <input id="google-username" v-model="username" name="username" autocomplete="username" maxlength="20" required aria-describedby="google-username-hint" />
         <small id="google-username-hint">3–20 letters, numbers, dots, hyphens or underscores. No repeated or trailing punctuation.</small>
-        <button class="complete-button" type="submit" :disabled="saving">{{ saving ? 'Saving account…' : 'Continue to Siklo' }}</button>
+        <div class="google-location-block">
+          <LocationPicker
+            v-model="accountLocation"
+            compact
+            required
+            legend="Location Information"
+            purpose-text="Used to discover nearby sellers and estimate distances. GPS is optional."
+            :error-message="locationError"
+          />
+        </div>
+        <button class="complete-button" type="submit" :disabled="saving || !accountLocation">{{ saving ? 'Saving account…' : 'Continue to Siklo' }}</button>
       </form>
       <button class="return-link" type="button" @click="returnToSignIn">Back to sign in</button>
     </section>
@@ -120,10 +147,11 @@ async function returnToSignIn() {
 <style scoped>
 @import "@/styles/public-botanical.css";
 .completion-page { --bot-paper:#f7f5ec; --bot-card:#fffcf5; --bot-sage:#e1ebdd; --bot-ink:#273d31; --bot-muted:#506258; --bot-action:#38684e; }
-:global(.v-theme--dark) .completion-page { --bot-paper:#18251e; --bot-card:#223329; --bot-sage:#36503d; --bot-ink:#f0f3e9; --bot-muted:#bacdbe; --bot-action:#b6d9be; }
-:global(.v-theme--dark) .completion-card > img { filter:brightness(0) invert(.94) sepia(.08); }
+:global(.v-theme--dark .completion-page) { --bot-paper:#18251e; --bot-card:#223329; --bot-sage:#36503d; --bot-ink:#f0f3e9; --bot-muted:#bacdbe; --bot-action:#b6d9be; }
+:global(.v-theme--dark .completion-card > img) { filter:brightness(0) invert(.94) sepia(.08); }
 .completion-page { min-height:100svh; display:grid; place-items:center; padding:20px; background:var(--bot-paper); color:var(--bot-ink); font-family:"DM Sans",sans-serif; }
-.completion-card { width:min(100%,520px); padding:clamp(24px,4vw,42px); background:var(--bot-card); border:1px solid #a8bba6; border-radius:10px; }
+.completion-card { width:min(100%,640px); padding:clamp(22px,3.5vw,38px); background:var(--bot-card); border:1px solid #a8bba6; border-radius:10px; }
+.google-location-block { margin-top: 16px; }
 .completion-card > img { object-fit:contain; }
 .eyebrow { margin:18px 0 7px; color:var(--bot-action); font-size:12px; font-weight:700; letter-spacing:.12em; }
 h1 { font:500 clamp(32px,4vw,44px)/1.1 "Fraunces",Georgia,serif; }

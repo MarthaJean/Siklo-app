@@ -29,6 +29,7 @@
             <p v-if="recommendation.availableQuantity !== null && recommendation.availableQuantity !== undefined"><v-icon icon="mdi-package-variant-closed" size="18" aria-hidden="true" />{{ stockLabel }}</p>
             <p v-else><v-icon icon="mdi-package-variant-closed" size="18" aria-hidden="true" />Availability unverified</p>
             <p v-if="recommendation.locality"><v-icon icon="mdi-map-marker-outline" size="18" aria-hidden="true" />{{ recommendation.locality }} <span class="pd-qualifier">· Public locality</span></p>
+            <p v-if="distanceFactLabel"><v-icon icon="mdi-map-marker-distance" size="18" aria-hidden="true" />{{ distanceFactLabel }}</p>
             <p v-if="recommendation.seller"><v-icon icon="mdi-account-outline" size="18" aria-hidden="true" />{{ recommendation.seller }}</p>
             <p v-if="hasReviews"><v-icon icon="mdi-star-outline" size="18" aria-hidden="true" />{{ recommendation.rating }} · {{ reviewLabel }}</p>
           </div>
@@ -46,6 +47,16 @@
           <p v-if="recommendation.price == null" class="pd-note">No price is listed yet. Ask the supplier about pricing.</p>
         </div>
       </div>
+      <ProductLocationMap
+        v-if="model"
+        :listing-id="resolvedListingId"
+        :seller-id="recommendation.sellerId ?? null"
+        :locality="recommendation.locality ?? null"
+        :origin-latitude="recommendation.originLatitude ?? null"
+        :origin-longitude="recommendation.originLongitude ?? null"
+        :approximate-distance-km="recommendation.approximateDistanceKm ?? null"
+        @set-location="$emit('set-location')"
+      />
     </v-card>
   </v-dialog>
 </template><script setup lang="ts">
@@ -54,6 +65,8 @@ import { useDisplay } from "vuetify";
 import type { RecommendationItem } from "@/pages/hometab/data/recommendationsData";
 import { formatPricePhp } from "@/pages/hometab/utils/helpers";
 import { isRepresentativeDemoImage } from "@/utils/demoProductImages";
+import ProductLocationMap from "@/pages/hometab/components/ProductLocationMap.vue";
+import { formatApproximateDistance } from "@/utils/proximity";
 
 type Props = {
   modelValue: boolean;
@@ -69,6 +82,7 @@ const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   "add-to-cart": [recommendation: RecommendationItem];
   chat: [recommendation: RecommendationItem];
+  "set-location": [];
 }>();
 
 const { width } = useDisplay();
@@ -107,12 +121,24 @@ const stockLabel = computed(() => {
   const unit = props.recommendation?.measurementUnit || "unit";
   return `${quantity} ${quantity === 1 ? unit : `${unit}s`} available`;
 });
+
+const resolvedListingId = computed<number | null>(() => {
+  if (typeof props.recommendation?.listingId === "number") {
+    return props.recommendation.listingId;
+  }
+  const match = props.recommendation?.id?.match(/^listing-(\d+)$/);
+  return match ? Number(match[1]) : null;
+});
+
+const distanceFactLabel = computed(() =>
+  formatApproximateDistance(props.recommendation?.approximateDistanceKm),
+);
 </script>
 
 <style scoped>
 .product-detail-card { max-height: calc(100dvh - 48px); overflow-y: auto; border-radius: 3px !important; background: rgb(var(--v-theme-surface)); color: rgb(var(--v-theme-on-surface)); }
 .pd-layout { display: grid; grid-template-columns: minmax(0, 43%) minmax(0, 57%); min-width: 0; }
-.pd-media { display: flex; flex-direction: column; min-width: 0; min-height: 490px; background: rgb(var(--v-theme-surface-variant)); }
+.pd-media { display: flex; flex-direction: column; min-width: 0; min-height: 360px; background: rgb(var(--v-theme-surface-variant)); }
 .pd-media-visual { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .pd-media-image { width: 100%; height: 100%; }
 .pd-image-caption { flex: 0 0 auto; margin: 0; padding: 6px 12px 8px; color: rgb(var(--v-theme-on-surface-variant)); font-size: 10px; line-height: 1.3; }

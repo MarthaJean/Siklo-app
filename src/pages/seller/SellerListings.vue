@@ -10,6 +10,12 @@ import {
 import { useListingPublicLocalitiesStore } from "@/stores/listingPublicLocalities";
 import { INVENTORY_UNIT_OPTIONS } from "@/services/inventoryCore";
 import ListingPhotoPicker from "@/pages/seller/ListingPhotoPicker.vue";
+import AiListingAssistant from "@/components/seller/AiListingAssistant.vue";
+import {
+  mergeAiSuggestionIntoForm,
+  SUPPORTED_BIOWASTE_CATEGORIES,
+  type AiListingSuggestion,
+} from "@/services/aiListingCore";
 
 const emit = defineEmits<{
   (e: "created", listingId: number): void;
@@ -21,6 +27,7 @@ const listingsStore = useListingsDataStore();
 const publicLocalitiesStore = useListingPublicLocalitiesStore();
 
 const isSubmitting = ref(false);
+const aiAssistantRef = ref<InstanceType<typeof AiListingAssistant> | null>(null);
 const imageFile = ref<File | null>(null);
 const imagePreviewUrl = ref<string | null>(null);
 const photoError = ref<string | null>(null);
@@ -121,7 +128,33 @@ const resetForm = () => {
   localityType.value = "city";
   pickupConsent.value = false;
   locationError.value = null;
+  aiAssistantRef.value?.reset();
   clearImage();
+};
+
+const applyAiSuggestion = (payload: {
+  suggestion: AiListingSuggestion;
+  overwriteExisting: boolean;
+}) => {
+  const { next, appliedFields } = mergeAiSuggestionIntoForm(
+    {
+      title: form.value.title,
+      type: form.value.type,
+      description: form.value.description,
+      quality: form.value.quality,
+      measurementUnit: form.value.measurementUnit,
+    },
+    payload.suggestion,
+    payload.overwriteExisting,
+  );
+  form.value.title = next.title;
+  form.value.type = next.type;
+  form.value.description = next.description;
+  form.value.quality = next.quality;
+  form.value.measurementUnit = next.measurementUnit;
+  if (appliedFields.length) {
+    toast.success("AI suggestions applied. Review and confirm all details before publishing.");
+  }
 };
 
 const clearImage = () => {
@@ -206,7 +239,7 @@ const createListing = async () => {
         return;
       }
 
-      uploadedImagePath = uploadResult.path;
+      uploadedImagePath = uploadResult.publicUrl || uploadResult.path;
     }
 
     const listing = await listingsStore.createListing({
@@ -291,6 +324,21 @@ onUnmounted(() => {
       </section>
     </aside>
     <div class="create-form-column">
+      <AiListingAssistant
+        ref="aiAssistantRef"
+        :image-file="imageFile"
+        :image-preview-url="imagePreviewUrl"
+        :current-form="{
+          title: form.title,
+          type: form.type,
+          description: form.description,
+          quality: form.quality,
+          measurementUnit: form.measurementUnit,
+        }"
+        :disabled="isSubmitting"
+        @select-photo="handleFile"
+        @apply-suggestion="applyAiSuggestion"
+      />
       <section class="create-section" aria-labelledby="material-heading"><h2 id="material-heading">Material information</h2>
     <v-row dense>
       <v-col cols="12" md="6">
@@ -305,12 +353,14 @@ onUnmounted(() => {
       </v-col>
       <v-col cols="12" md="6">
         <label class="field-label" for="create-type">Material category</label>
-        <v-text-field
+        <v-combobox
           v-model="form.type"
           id="create-type"
-          placeholder="e.g. Agricultural residue"
+          :items="SUPPORTED_BIOWASTE_CATEGORIES"
+          placeholder="e.g. Agricultural Residue"
           variant="outlined"
           density="comfortable"
+          clearable
         />
       </v-col>
       <v-col cols="12">

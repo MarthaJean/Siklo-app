@@ -24,6 +24,9 @@ coordinate orders in dedicated Buyer and Seller workspaces.
 
 ## Quick start
 
+Already installed? Follow [CLIENT_UPDATE_GUIDE.md](CLIENT_UPDATE_GUIDE.md) to
+update your existing folder without cloning again.
+
 Install [Node.js](https://nodejs.org/en/download/) and
 [Git](https://git-scm.com/download/win), then run these commands in PowerShell:
 
@@ -33,7 +36,7 @@ Set-Location .\Siklo-app
 npm.cmd ci
 Copy-Item .env.example .env.local
 # Edit .env.local with the frontend-safe Supabase URL and public key from the owner.
-npm.cmd run dev -- --port 1212
+npm.cmd run dev -- --port 1212 --strictPort
 ```
 
 Open [http://localhost:1212](http://localhost:1212). This local copy needs
@@ -74,6 +77,11 @@ here as a substitute for an actual capture.
 
 - Browse and search the List of Goods, with filters and product details.
 - Explore eligible public pickup localities on a map.
+- Save your location during registration or in account settings; discover
+  nearby goods, sort nearest/farthest, and filter by distance. Location changes
+  recalculate recommendations and pre-fill checkout without replacing edits.
+- Open product-specific maps with road routes when available and clearly
+  labeled straight-line distances when routing is unavailable.
 - Manage a cart and review checkout options.
 - Request delivery estimates and route previews when the configured routing
   service is available.
@@ -85,6 +93,9 @@ here as a substitute for an actual capture.
 ### Seller
 
 - View a Seller workspace and manage listings, photos, and inventory.
+- Generate AI-assisted listing suggestions from a photo, a description, or
+  both. Apply, review, and edit suggestions before publishing; price and
+  publication remain under the Seller's control.
 - Review orders, transactions, and fulfillment details.
 - View Seller Analytics derived from stored order information.
 - Configure delivery settings, message Buyers, and receive notifications.
@@ -117,6 +128,8 @@ here as a substitute for an actual capture.
 - **Maps:** Leaflet with OpenStreetMap tiles.
 - **Server-side integrations:** Supabase Edge Functions and OpenRouteService
   for road-route estimates.
+- **AI listings:** Groq (`qwen/qwen3.8-27b`) through authenticated Seller-only
+  Vite server middleware; the API key stays on the local server.
 - **Testing:** Node's built-in test runner for local workflow and role-isolation
   tests.
 
@@ -127,6 +140,13 @@ here as a substitute for an actual capture.
 Select the diagram to view it at full resolution. The browser uses a
 publishable/anon key; account permissions and data isolation depend on
 trusted server logic and Supabase row-level security.
+
+AI requests additionally use `POST /api/ai/listing-suggestions` in
+`server/aiListingMiddleware.ts`. The middleware verifies the Supabase session
+and trusted Seller role before calling Groq. Run the existing development
+server with `npm.cmd run dev -- --port 1212 --strictPort`. A static deployment
+of `dist/` does not run this endpoint. Vite preview also registers the handler,
+but it is not a hosted production backend.
 
 ## Complete installation instructions
 
@@ -245,7 +265,7 @@ allowlist, and the account-completion migration are configured and validated.
 From the project folder, run:
 
 ```powershell
-npm.cmd run dev -- --port 1212
+npm.cmd run dev -- --port 1212 --strictPort
 ```
 
 Wait for Vite to report that the local server is ready, then open
@@ -277,34 +297,32 @@ You do not need to clone the repository or reinstall packages each day:
 3. Confirm the terminal is in the project folder, then run:
 
    ```powershell
-   npm.cmd run dev -- --port 1212
+   npm.cmd run dev -- --port 1212 --strictPort
    ```
 
 4. Visit [http://localhost:1212](http://localhost:1212).
 
 ### 9. Download future updates
 
-Before updating, open the project terminal and check for local changes:
-
-```powershell
-git status --short
-```
-
-If you see changes you made, save them safely before updating; do not discard
-them just to make the update proceed. When the working tree is ready, retrieve
-the latest `main` and reinstall exactly the locked dependencies:
-
-```powershell
-git pull --ff-only origin main
-npm.cmd ci
-```
-
-The `--ff-only` option prevents Git from silently creating a merge when local
-and remote history has diverged. If Git refuses the update, stop and ask the
-owner to help resolve it. Your ignored `.env.local` is not overwritten by
-normal Git updates; keep a secure backup of its client-safe settings.
+Use [CLIENT_UPDATE_GUIDE.md](CLIENT_UPDATE_GUIDE.md) for the exact `main`
+update commands, safe handling of local changes, and dependency checks.
+This release does not change `package.json` or the lockfiles from the prior
+production version; an up-to-date installation does not need `npm ci` again.
 
 ## Authentication and environment configuration
+
+Keep the existing Supabase project `lzcrnrjwiitsnoerouov` and all existing
+environment settings. Add these two lines to the root `.env.local`, replacing
+only the API-key placeholder with the key privately supplied by the owner:
+
+```ini
+GROQ_API_KEY=PASTE_PROVIDED_API_KEY_HERE
+GROQ_MODEL=qwen/qwen3.8-27b
+```
+
+Save with **Ctrl+S**, then stop and restart the development server. These names
+match the server's environment loader. Never use `VITE_GROQ_API_KEY`, upload
+`.env.local`, or put the actual key in source code or GitHub.
 
 `.env.local` is private and must never be committed. Only frontend-safe
 configuration goes in `VITE_` variables. Obtain the Supabase URL and
@@ -374,9 +392,12 @@ Run these from the repository root after `npm ci`:
   enforcement is validated.
 - A fresh Supabase project setup and the production migration-history
   reconciliation require a separately reviewed procedure.
-- Optional AI listing-photo analysis is unavailable. The old browser-side
-  credential path was removed; do not reintroduce a Groq credential as a
-  frontend variable.
+- AI suggestions require the local Vite server and a valid server-side Groq
+  key. Static production hosting alone does not serve the AI endpoint.
+- Exact per-listing road routes for Sellers with multiple pickup localities
+  require the pending route-function deployment. The client rejects mismatched
+  origins and displays a labeled straight-line fallback. See
+  [routing deployment notes](supabase/functions/resolve-delivery-routes/README.md).
 
 ### Project structure
 

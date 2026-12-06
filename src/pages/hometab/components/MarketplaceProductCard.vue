@@ -11,6 +11,8 @@ defineProps<{
   reviewLabel: string;
   layout?: "grid" | "compact";
   locality?: string;
+  distanceLabel?: string | null;
+  distanceUnavailable?: boolean;
 }>();
 defineEmits<{ (event: "open"): void }>();
 </script>
@@ -37,6 +39,8 @@ defineEmits<{ (event: "open"): void }>();
         </span>
         <span v-if="reviewLabel !== 'No ratings'" class="product-reviews">{{ reviewLabel }}</span>
         <span v-if="locality" class="product-locality"><v-icon icon="mdi-map-marker-outline" size="14" aria-hidden="true" />{{ locality }}</span>
+        <span v-if="distanceLabel" class="product-distance"><v-icon icon="mdi-map-marker-distance" size="14" aria-hidden="true" />{{ distanceLabel }}</span>
+        <span v-else-if="distanceUnavailable" class="product-distance product-distance--unavailable"><v-icon icon="mdi-map-marker-question-outline" size="14" aria-hidden="true" />Distance unavailable</span>
       </span>
     </button>
   </article>
@@ -65,6 +69,8 @@ defineEmits<{ (event: "open"): void }>();
 .product-stock--unavailable .stock-dot { background: #b87948; }
 .product-reviews { margin-top: 5px; font-size: 11px; color: rgb(var(--v-theme-on-surface-variant)); }
 .product-locality { display: flex; align-items: center; gap: 3px; margin-top: 5px; color: rgb(var(--v-theme-on-surface-variant)); font-size: 11px; line-height: 1.3; }
+.product-distance { display: flex; align-items: center; gap: 4px; margin-top: 3px; color: rgb(var(--v-theme-primary)); font-size: 11.5px; font-weight: 650; line-height: 1.3; }
+.product-distance--unavailable { color: rgb(var(--v-theme-on-surface-variant)); font-weight: 500; opacity: .82; }
 .product-card--compact .product-open { flex-direction: row; }
 .product-card--compact .product-media { flex: 0 0 35%; width: 35%; min-height: 135px; aspect-ratio: auto; }
 .product-card--compact .product-content { padding: 10px 12px; }

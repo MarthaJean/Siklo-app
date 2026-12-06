@@ -71,6 +71,7 @@
                     <v-btn variant="outlined" color="primary" prepend-icon="mdi-crosshairs-gps" :loading="locationStatus === 'locating' || locationStatus === 'resolving'" @click="useCurrentLocation">Use my current location</v-btn>
                   </div>
                   <p v-if="locationMessage" class="location-message" role="status">{{ barangayCode && locationStatus === 'ready' ? `Location detected in ${selectedCity?.name}, ${provinceName}. Your selected barangay is the delivery address.` : locationMessage }}</p>
+                  <p v-if="prefilledFromProfile" class="address-note">Pre-filled from your saved profile location. Changing this delivery address applies only to this order and will not modify your saved profile location.</p>
                   <div class="address-fields">
                     <v-select v-model="provinceCode" label="Province" :items="provinceItems" variant="outlined" density="compact" hide-details :menu-props="{ maxHeight: 320 }">
                       <template #item="{ props, item }"><v-list-item v-bind="props" :subtitle="item.raw?.regionShort" /></template>
@@ -170,6 +171,8 @@ import { formatPricePhp } from "@/pages/hometab/utils/helpers";
 import { recommendations } from "@/pages/hometab/data/recommendationsData";
 import { useCartDataStore } from "@/stores/cartData";
 import type { CartItem } from "@/stores/cartData";
+import { useAuthUserStore } from "@/stores/authUser";
+import { matchBarangayByName } from "@/utils/userLocation";
 import {
   isRepresentativeDemoImage,
   resolveDemoProductImageUrl,
@@ -202,6 +205,8 @@ import { supabase } from "@/lib/supabase";
 const route = useRoute();
 const router = useRouter();
 const cartStore = useCartDataStore();
+const authStore = useAuthUserStore();
+const prefilledFromProfile = ref(false);
 
 const defaultPrice = 150;
 const createCheckoutRequestId = () =>
@@ -881,6 +886,53 @@ const decreaseQuantity = (id: string, quantity: number) => {
   cartStore.updateQuantity(id, quantity - 1);
 };
 
+const applySavedProfileLocationDefault = async () => {
+  const saved = authStore.savedLocation;
+  if (!saved) return false;
+  let targetProvinceCode = saved.provinceCode || null;
+  let targetCityCode = saved.cityCode || null;
+  if (!targetProvinceCode || !targetCityCode) {
+    const resolved = await resolvePsgcAddress(saved.cityName, saved.provinceName);
+    if (!resolved?.city) return false;
+    targetProvinceCode = resolved.provinceCode;
+    targetCityCode = resolved.city.code;
+  }
+
+  suppressingAddressWatch = true;
+  address.value.provinceCode = targetProvinceCode;
+  await loadCitiesForProvince(targetProvinceCode);
+  address.value.cityCode = targetCityCode;
+  await loadBarangaysForCity();
+  if (saved.barangayCode && barangays.value.some((b) => b.code === saved.barangayCode)) {
+    address.value.barangayCode = saved.barangayCode;
+  } else if (saved.barangayName) {
+    address.value.barangayCode = matchBarangayByName(barangays.value, saved.barangayName)?.code ?? null;
+  }
+  address.value.landmark = saved.addressDetails || "";
+  suppressingAddressWatch = false;
+
+  if (saved.precision === "gps" || saved.precision === "pin") {
+    gpsPoint.value = { latitude: saved.latitude, longitude: saved.longitude };
+    resolvedPoint.value = { latitude: saved.latitude, longitude: saved.longitude, source: "gps" };
+  } else {
+    resolvedPoint.value = { latitude: saved.latitude, longitude: saved.longitude, source: "geocoded" };
+  }
+
+  prefilledFromProfile.value = true;
+  locationStatus.value = "ready";
+  if (address.value.barangayCode) {
+    scheduleQuoteRefresh(true, 0);
+  }
+  return true;
+};
+
+const initCheckoutLocation = async () => {
+  const usedSaved = await applySavedProfileLocationDefault();
+  if (!usedSaved) {
+    useCurrentLocation();
+  }
+};
+
 const removeItem = (id: string) => {
   cartStore.removeItem(id);
 };
@@ -889,7 +941,7 @@ onMounted(async () => {
   if (!cartItems.value.length) return;
   await refreshCartEligibility();
   provinces.value = await getPsgcProvinces();
-  useCurrentLocation();
+  void initCheckoutLocation();
 });
 onUnmounted(() => {
   if (quoteTimer) clearTimeout(quoteTimer);

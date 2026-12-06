@@ -70,6 +70,16 @@
         <p v-if="errors.userType" class="user-type-error">{{ errors.userType }}</p>
       </fieldset>
 
+      <LocationPicker
+        ref="locationPickerRef"
+        v-model="registerForm.location"
+        compact
+        required
+        legend="Location Information"
+        purpose-text="Helps connect nearby buyers and sellers across the marketplace. GPS is optional."
+        :error-message="errors.location"
+      />
+
       <v-text-field
         v-model="registerForm.password"
         label="Password"
@@ -133,7 +143,7 @@
       variant="flat"
       block
       :loading="isLoading"
-      :disabled="!formValid || isLoading"
+      :disabled="!canSubmit || isLoading"
     >
       Create account
     </v-btn>
@@ -145,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, watch } from "vue";
 import {
   requiredValidator,
   emailValidator,
@@ -157,6 +167,8 @@ import {
 import { useAuthUserStore } from "@/stores/authUser";
 import { useToast } from "vue-toastification";
 import { useRouter } from "vue-router";
+import LocationPicker from "@/components/location/LocationPicker.vue";
+import type { SavedAccountLocation } from "@/utils/userLocation";
 
 // Emits
 const emit = defineEmits<{
@@ -170,6 +182,7 @@ const router = useRouter();
 
 // Form refs and reactive data
 const formRef = ref();
+const locationPickerRef = ref<InstanceType<typeof LocationPicker> | null>(null);
 const formValid = ref(false);
 const loading = ref(false);
 const showPassword = ref(false);
@@ -183,9 +196,14 @@ const registerForm = reactive({
   username: "",
   email: "",
   userType: undefined as "buyer" | "seller" | undefined,
+  location: null as SavedAccountLocation | null,
   password: "",
   confirmPassword: "",
 });
+
+const canSubmit = computed(
+  () => Boolean(formValid.value && registerForm.userType && registerForm.location),
+);
 
 const userTypeOptions = [
   {
@@ -207,15 +225,24 @@ const errors = reactive({
   username: "",
   email: "",
   userType: "",
+  location: "",
   password: "",
   confirmPassword: "",
 });
+
+watch(
+  () => registerForm.location,
+  (next) => {
+    if (next) errors.location = "";
+  },
+);
 
 // Methods
 const clearErrors = () => {
   errors.username = "";
   errors.email = "";
   errors.userType = "";
+  errors.location = "";
   errors.password = "";
   errors.confirmPassword = "";
 };
@@ -229,6 +256,13 @@ const handleRegister = async () => {
   if (!registerForm.userType) {
     errors.userType = "Please select a user type";
     toast.error("Please select a user type");
+    return;
+  }
+
+  if (!registerForm.location) {
+    errors.location =
+      "Please select and confirm your location (via GPS, manual selection, or map pin).";
+    toast.error("Please confirm your location before creating an account");
     return;
   }
 
@@ -246,6 +280,7 @@ const handleRegister = async () => {
       registerForm.password,
       registerForm.username,
       registerForm.userType,
+      registerForm.location,
     );
 
     if (result.error) {
@@ -261,6 +296,8 @@ const handleRegister = async () => {
         errors.password = errorMessage;
       } else if (errorMessage.toLowerCase().includes("role")) {
         errors.userType = errorMessage;
+      } else if (errorMessage.toLowerCase().includes("location")) {
+        errors.location = errorMessage;
       }
     } else {
       if (result.data?.requiresEmailConfirmation) {
@@ -286,8 +323,10 @@ const resetForm = () => {
   registerForm.username = "";
   registerForm.email = "";
   registerForm.userType = undefined;
+  registerForm.location = null;
   registerForm.password = "";
   registerForm.confirmPassword = "";
+  locationPickerRef.value?.reset();
   clearErrors();
   formRef.value?.resetValidation();
 };

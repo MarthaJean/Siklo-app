@@ -4,6 +4,12 @@ import { defineStore } from "pinia";
 import { useRouter } from "vue-router";
 import { supabase } from "@/lib/supabase";
 import { getRoleIdFromUser, ROLE_BUYER, ROLE_SELLER } from "@/utils/auth";
+import {
+  parseSavedAccountLocation,
+  sanitizeAccountLocation,
+  type SavedAccountLocation,
+} from "@/utils/userLocation";
+import { clearProductRouteCache } from "@/services/productRouteService";
 interface UserData {
   id: string;
   email?: string;
@@ -40,15 +46,25 @@ export const useAuthUserStore = defineStore("authUser", () => {
 
     return null;
   });
+  const savedLocation = computed<SavedAccountLocation | null>(() =>
+    parseSavedAccountLocation(userData.value?.user_metadata),
+  );
+  const hasSavedLocation = computed(() => savedLocation.value !== null);
 
  async function registerUser(
     email: string,
     password: string,
     username: string,
-   userType: "buyer" | "seller",
+    userType: "buyer" | "seller",
+    location?: SavedAccountLocation | null,
   ) {
     if (userType !== "buyer" && userType !== "seller") {
       return { error: new Error("Please select a valid account type") };
+    }
+
+    const sanitizedLocation = location ? sanitizeAccountLocation(location) : null;
+    if (location && !sanitizedLocation) {
+      return { error: new Error("Please provide a valid confirmed location") };
     }
 
     loading.value = true;
@@ -63,6 +79,7 @@ export const useAuthUserStore = defineStore("authUser", () => {
           data: {
             full_name: username,
             user_type: userType,
+            ...(sanitizedLocation ? { location: sanitizedLocation } : {}),
           },
           ...(emailRedirectTo ? { emailRedirectTo } : {}),
         }
@@ -372,6 +389,34 @@ export const useAuthUserStore = defineStore("authUser", () => {
     }
   }
 
+  async function saveAccountLocation(location: SavedAccountLocation) {
+    const targetUserId = userData.value?.id;
+    if (!targetUserId) {
+      return { error: new Error("You must be signed in to save your location.") };
+    }
+
+    const sanitized = sanitizeAccountLocation({
+      ...location,
+      confirmedAt: location.confirmedAt || new Date().toISOString(),
+    });
+    if (!sanitized) {
+      return { error: new Error("Please confirm a valid location before saving.") };
+    }
+
+    const result = await updateUser(targetUserId, {
+      user_metadata: {
+        ...(userData.value?.user_metadata ?? {}),
+        location: sanitized,
+      },
+    });
+
+    if (!result.error) {
+      clearProductRouteCache();
+    }
+
+    return result;
+  }
+
   // Call initialize on store creation
   initializeAuth();
 
@@ -390,6 +435,8 @@ export const useAuthUserStore = defineStore("authUser", () => {
     roleId,
     userRole,
     userType,
+    savedLocation,
+    hasSavedLocation,
 
     // Actions
     registerUser,
@@ -401,6 +448,7 @@ export const useAuthUserStore = defineStore("authUser", () => {
     getAllUsers,
     deleteUser,
     updateUser,
+    saveAccountLocation,
   };
 });
 

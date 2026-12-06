@@ -152,13 +152,15 @@ onMounted(async () => {
   color: var(--bot-ink);
   font-family: "DM Sans", "Segoe UI", sans-serif;
 }
-:global(.v-theme--dark) .auth-page {
+:global(.v-theme--dark .auth-page) {
   --bot-paper:#18251e; --bot-card:#223329; --bot-sage:#2d4434;
   --bot-ink:#f0f3e9; --bot-muted:#bacdbe; --bot-action:#b6d9be;
 }
-:global(.v-theme--dark) .auth-page :deep(.user-type-card.is-selected) { background:#36503d; }
-:global(.v-theme--dark) .auth-page :deep(.v-field__outline) { color:#b0c4b3; }
-:global(.v-theme--dark) .auth-page :is(.register-wordmark,.story > img,.mobile-logo) { filter:brightness(0) invert(.94) sepia(.08); }
+:global(.v-theme--dark .auth-page .user-type-card.is-selected) { background:#36503d; }
+:global(.v-theme--dark .auth-page .v-field__outline) { color:#b0c4b3; }
+:global(.v-theme--dark .auth-page .register-wordmark),
+:global(.v-theme--dark .auth-page .story > img),
+:global(.v-theme--dark .auth-page .mobile-logo) { filter:brightness(0) invert(.94) sepia(.08); }
 
 .auth-shell {
   min-height: 100svh;

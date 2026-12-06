@@ -483,6 +483,17 @@ const save = async () => {
   toast.success("Delivery settings saved.");
 };
 
+const applySavedAccountLocation = async () => {
+  const saved = authStore.savedLocation;
+  if (!saved) return;
+  await setAddressFromGeocoder(saved.cityName, saved.provinceName, saved.barangayName || saved.cityName);
+  applyPoint({ latitude: saved.latitude, longitude: saved.longitude }, "address");
+  setLocationMessage(
+    `Loaded from your registered account location (${saved.formattedAddress}). Click the map to refine the exact dispatch point before saving.`,
+    "info",
+  );
+};
+
 onMounted(() => void load());
 </script>
 
@@ -562,6 +573,16 @@ onMounted(() => void load());
               @click="useAddressPoint"
             >
               Find point from address
+            </v-btn>
+            <v-btn
+              v-if="authStore.savedLocation"
+              variant="text"
+              color="primary"
+              prepend-icon="mdi-map-marker-account-outline"
+              :disabled="resolvingLocation"
+              @click="applySavedAccountLocation"
+            >
+              Use registered location
             </v-btn>
           </div>
 
