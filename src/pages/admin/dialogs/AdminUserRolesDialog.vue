@@ -168,18 +168,18 @@ const handleDelete = () => {
   >
     <v-card>
       <v-card-title class="text-h5 pa-6 pb-4">
-        {{ isEditing ? "Edit Role" : "Create New Role" }}
+        {{ isEditing ? $tx('Edit Role') : $tx('Create New Role') }}
       </v-card-title>
 
       <v-card-text class="pa-6 pt-0">
         <v-row>
           <!-- Role Information Column -->
           <v-col cols="12" md="6">
-            <h3 class="text-h6 mb-4">Role Information</h3>
+            <h3 class="text-h6 mb-4">{{ $tx('Role Information') }}</h3>
             <v-form @submit.prevent="handleSubmit">
               <v-text-field
                 v-model="localFormData.title"
-                label="Role Title *"
+                :label="$tx('Role Title *')"
                 variant="outlined"
                 :rules="[(v) => !!v || 'Role title is required']"
                 required
@@ -190,12 +190,12 @@ const handleDelete = () => {
 
           <!-- Page Access Control Column -->
           <v-col cols="12" md="6">
-            <h3 class="text-h6 mb-4">Page Access Control</h3>
+            <h3 class="text-h6 mb-4">{{ $tx('Page Access Control') }}</h3>
             <div class="page-control-container">
               <!-- Loading state for permissions -->
               <div v-if="permissionsLoading" class="text-center py-6">
                 <v-progress-circular indeterminate color="primary" size="32" />
-                <p class="text-body-2 mt-2">Loading role permissions...</p>
+                <p class="text-body-2 mt-2">{{ $tx('Loading role permissions...') }}</p>
               </div>
 
               <!-- Dynamic Navigation Groups -->
@@ -273,7 +273,7 @@ const handleDelete = () => {
       <v-card-actions class="pa-6 pt-0">
         <v-spacer />
         <v-btn variant="text" @click="closeDialog" :disabled="loading">
-          Cancel
+          {{ $tx('Cancel') }}
         </v-btn>
         <v-btn
           color="primary"
@@ -281,7 +281,7 @@ const handleDelete = () => {
           :loading="loading || permissionsLoading"
           :disabled="!isFormValid"
         >
-          {{ isEditing ? "Update" : "Create" }}
+          {{ isEditing ? $tx('Update') : $tx('Create') }}
         </v-btn>
       </v-card-actions>
     </v-card>
@@ -295,26 +295,25 @@ const handleDelete = () => {
     @update:model-value="!$event && closeDialog()"
   >
     <v-card>
-      <v-card-title class="text-h5 pa-6 pb-4"> Confirm Delete </v-card-title>
+      <v-card-title class="text-h5 pa-6 pb-4"> {{ $tx('Confirm Delete') }} </v-card-title>
 
       <v-card-text class="pa-6 pt-0">
         <p class="text-body-1 mb-4">
-          Are you sure you want to delete the role
+          {{ $tx('Are you sure you want to delete the role') }}
           <strong>"{{ selectedRole?.title }}"</strong>?
         </p>
         <v-alert type="warning" variant="tonal" density="compact" class="mb-0">
-          This action cannot be undone and will also delete all associated role
-          pages.
+          {{ $tx('This action cannot be undone and will also delete all associated role pages.') }}
         </v-alert>
       </v-card-text>
 
       <v-card-actions class="pa-6 pt-0">
         <v-spacer />
         <v-btn variant="text" @click="closeDialog" :disabled="loading">
-          Cancel
+          {{ $tx('Cancel') }}
         </v-btn>
         <v-btn color="error" @click="handleDelete" :loading="loading">
-          Delete
+          {{ $tx('Delete') }}
         </v-btn>
       </v-card-actions>
     </v-card>

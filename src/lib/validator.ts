@@ -1,3 +1,4 @@
+import { tx } from "@/stores/locale";
 // 👉 IsEmpty
 export const isEmpty = (value: string | number | unknown[] | null | undefined): boolean => {
   // Null, undefined, or empty string
@@ -34,7 +35,7 @@ export const isObject = (obj: unknown): boolean =>
 // 👉 Required Validator
 export const requiredValidator = (value: string | string[] | null | undefined): boolean | string => {
   if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) {
-      return 'This field is required';
+      return tx('This field is required');
   }
 
   return !!String(value).trim().length; // Returns true or false
@@ -48,10 +49,10 @@ export const emailValidator = (value: string | string[]): string | boolean => {
       /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
   if (Array.isArray(value))
       return (
-          value.every((val) => re.test(String(val))) || 'The Email field must be a valid email address'
+          value.every((val) => re.test(String(val))) || tx('The Email field must be a valid email address')
       );
 
-  return re.test(String(value)) || 'The Email field must be a valid email address';
+  return re.test(String(value)) || tx('The Email field must be a valid email address');
 }
 
 export const usernameValidator = (value: string | string[]): string | boolean => {
@@ -62,11 +63,11 @@ export const usernameValidator = (value: string | string[]): string | boolean =>
 
   if (Array.isArray(value)) {
     return (
-      value.every((val) => re.test(String(val))) || 'The Username field must be a valid username'
+      value.every((val) => re.test(String(val))) || tx('The Username field must be a valid username')
     );
   }
 
-  return re.test(String(value)) || 'The Username field must be a valid username';
+  return re.test(String(value)) || tx('The Username field must be a valid username');
 }
 
 // 👉 Password Validator
@@ -76,13 +77,13 @@ export const passwordValidator = (password: string): string | boolean => {
 
   return (
       validPassword ||
-      'The password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.'
+      tx('The password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.')
   );
 }
 
 // 👉 Confirm Password Validator
 export const confirmedValidator = (value: string, target: string): string | boolean =>
-  value === target || 'The Confirm Password field confirmation does not match';
+  value === target || tx('The Confirm Password field confirmation does not match');
 
 // 👉 Between Validator
 export const betweenValidator = (value: number, min: number, max: number): string | boolean => {

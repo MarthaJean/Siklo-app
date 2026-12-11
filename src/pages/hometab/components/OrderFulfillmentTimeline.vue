@@ -12,17 +12,17 @@ const dateLabel = (value: string) => new Date(value).toLocaleString("en-PH", { d
 
 <template>
   <section aria-labelledby="progress-title" class="fulfillment-timeline">
-    <h3 id="progress-title">Fulfillment progress</h3>
+    <h3 id="progress-title">{{ $tx('Fulfillment progress') }}</h3>
     <ol class="timeline-list">
       <li v-for="step in steps" :key="step.key" class="timeline-step" :class="`timeline-step--${step.state}`">
         <span class="timeline-marker" aria-hidden="true"><v-icon :icon="step.state === 'complete' ? 'mdi-check' : step.state === 'current' ? 'mdi-circle-medium' : 'mdi-circle-small'" size="16" /></span>
-        <div class="timeline-copy"><strong>{{ step.label }}</strong><span v-if="step.timestamp">{{ dateLabel(step.timestamp) }}</span><span v-else-if="step.state === 'unrecorded'">Timestamp not recorded</span><span v-else-if="step.state === 'current'">Current stage</span></div>
+        <div class="timeline-copy"><strong>{{ $tx(step.label) }}</strong><span v-if="step.timestamp">{{ dateLabel(step.timestamp) }}</span><span v-else-if="step.state === 'unrecorded'">{{ $tx('Timestamp not recorded') }}</span><span v-else-if="step.state === 'current'">{{ $tx('Current stage') }}</span></div>
       </li>
     </ol>
-    <p v-if="detailsUnavailable" class="timeline-note">Event history is temporarily unavailable. Refresh to try again.</p>
+    <p v-if="detailsUnavailable" class="timeline-note">{{ $tx('Event history is temporarily unavailable. Refresh to try again.') }}</p>
     <div v-if="paymentEvents.length" class="payment-events">
-      <h4>Payment events</h4>
-      <p v-for="(event, index) in paymentEvents" :key="`${event.event}-${index}`"><v-icon icon="mdi-cash-check" size="17" aria-hidden="true" /><span>{{ event.event === 'cod_collected' ? 'Simulated COD balance collection' : 'Simulated refund recorded' }}</span><time :datetime="event.created_at">{{ dateLabel(event.created_at) }}</time></p>
+      <h4>{{ $tx('Payment events') }}</h4>
+      <p v-for="(event, index) in paymentEvents" :key="`${event.event}-${index}`"><v-icon icon="mdi-cash-check" size="17" aria-hidden="true" /><span>{{ event.event === 'cod_collected' ? $tx('Simulated COD balance collection') : $tx('Simulated refund recorded') }}</span><time :datetime="event.created_at">{{ dateLabel(event.created_at) }}</time></p>
     </div>
   </section>
 </template>

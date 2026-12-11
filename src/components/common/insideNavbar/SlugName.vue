@@ -73,7 +73,7 @@ async function handleLogout() {
           ref="activatorEl"
           class="user-avatar-container"
           :class="{ 'user-avatar-container--account': isAccount }"
-          :aria-label="isAccount ? 'Open account menu' : 'Open user menu'"
+          :aria-label="isAccount ? $tx('Open account menu') : $tx('Open user menu')"
           tabindex="0"
         >
           <v-avatar
@@ -165,7 +165,7 @@ async function handleLogout() {
             @click="handleLogout"
             rounded="lg"
           >
-            Logout
+            {{ $tx('Logout') }}
           </v-btn>
         </v-card-actions>
       </v-card>

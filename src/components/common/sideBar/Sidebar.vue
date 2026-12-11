@@ -8,6 +8,8 @@ import { useUserPermissions } from "@/composables/useUserPermissions";
 import { useNavigationDrawer } from "@/composables/useNavigationDrawer";
 import SlugName from "@/components/common/insideNavbar/SlugName.vue";
 import NotificationBell from "@/components/notifications/NotificationBell.vue";
+import LanguageSelector from "@/components/common/LanguageSelector.vue";
+import { useI18n } from "@/stores/locale";
 import { getHomeRouteForRole } from "@/utils/navigation";
 import { ROLE_ADMIN, ROLE_BUYER, ROLE_SELLER } from "@/utils/auth";
 import type { NavigationGroup } from "@/utils/navigation";
@@ -21,6 +23,31 @@ const router = useRouter();
 const route = useRoute();
 const cartStore = useCartDataStore();
 const { isDark, toggleTheme } = useTheme();
+const { t } = useI18n();
+const translateNavTitle = (title: string): string => {
+  switch (title) {
+    case "Marketplace": return t("nav.marketplace");
+    case "Selling": return t("nav.selling");
+    case "Administration": return t("nav.administration");
+    case "My account":
+    case "My Account": return t("nav.myAccount");
+    case "Home": return t("nav.home");
+    case "List of Goods": return t("nav.listOfGoods");
+    case "My Orders": return t("nav.myOrders");
+    case "Messages": return t("nav.messages");
+    case "Settings": return t("nav.settings");
+    case "Cart": return t("nav.cart");
+    case "Notifications": return t("nav.notifications");
+    case "Seller Dashboard": return t("nav.sellerDashboard");
+    case "Analytics": return t("nav.analytics");
+    case "My Listings": return t("nav.myListings");
+    case "Orders & Transactions": return t("nav.ordersTransactions");
+    case "Dashboard": return t("nav.dashboard");
+    case "User Management": return t("nav.userManagement");
+    case "Announcements": return t("nav.announcements");
+    default: return title;
+  }
+};
 const { isDrawerOpen, closeDrawer } = useNavigationDrawer();
 const { getFilteredNavigationGroups, userRoleId } = useUserPermissions();
 const navigationRegion = ref<HTMLElement | null>(null);
@@ -101,11 +128,11 @@ const drawerModel = computed({
 
 const footerVersionText = computed(() => {
   const version = props.version?.trim();
-  return version ? `Version ${version}` : "Version not available";
+  return version ? t("common.version", { version }) : t("common.versionUnavailable");
 });
 
 const themeLabel = computed(() =>
-  isDark.value ? "Light mode" : "Dark mode",
+  isDark.value ? t("nav.lightMode") : t("nav.darkMode"),
 );
 
 const isGroupExpanded = (group: NavigationGroup) =>
@@ -162,21 +189,21 @@ watch(isMobile, (mobile) => {
         class="sidebar-brand d-flex flex-column align-center text-center"
         role="button"
         tabindex="0"
-        :aria-label="isAdmin ? 'Go to Administrator dashboard' : 'Go to Siklo Marketplace home'"
+        :aria-label="isAdmin ? $tx('Go to Administrator dashboard') : $tx('Go to Siklo Marketplace home')"
         @click="goHome"
         @keydown.enter.prevent="goHome"
         @keydown.space.prevent="goHome"
       >
         <v-img
           src="/assets/siklo-wordmark.png"
-          alt="Siklo logo"
+          :alt="$tx('Siklo logo')"
           width="116"
           height="51"
           contain
           class="brand-logo"
         />
         <span class="brand-title text-subtitle-2 font-weight-semibold mt-1">
-          Siklo Marketplace
+          {{ $tx('Siklo Marketplace') }}
         </span>
       </div>
 
@@ -186,14 +213,14 @@ watch(isMobile, (mobile) => {
       <nav
         ref="navigationRegion"
         class="sidebar-navigation"
-        :aria-label="isSeller ? 'Seller navigation' : isAdmin ? 'Administrator navigation' : 'Marketplace navigation'"
+        :aria-label="isSeller ? $tx('Seller navigation') : isAdmin ? $tx('Administrator navigation') : $tx('Marketplace navigation')"
       >
       <v-list nav class="pa-2">
         <template v-if="navigationGroups.length === 0">
           <div class="text-center py-6 text-medium-emphasis">
             <v-icon size="44" class="mb-2">mdi-lock-outline</v-icon>
-            <p class="text-body-2 mb-1">No accessible pages</p>
-            <p class="text-caption mb-0">Contact your administrator</p>
+            <p class="text-body-2 mb-1">{{ $tx('No accessible pages') }}</p>
+            <p class="text-caption mb-0">{{ $tx('Contact your administrator') }}</p>
           </div>
         </template>
 
@@ -210,11 +237,11 @@ watch(isMobile, (mobile) => {
               :append-icon="
                 isGroupExpanded(group) ? 'mdi-chevron-up' : 'mdi-chevron-down'
               "
-              :title="group.title"
+              :title="translateNavTitle(group.title)"
               @click="toggleGroup(group)"
             />
             <p v-else class="group-label px-4 pt-3 pb-1 mb-0">
-              {{ group.title }}
+              {{ translateNavTitle(group.title) }}
             </p>
 
             <v-expand-transition @after-enter="revealActiveItem">
@@ -228,7 +255,7 @@ watch(isMobile, (mobile) => {
                   :to="child.route"
                   :active="isItemActive(child.route)"
           :prepend-icon="navigationIcon(child.icon)"
-                  :title="child.title"
+                  :title="translateNavTitle(child.title)"
                   class="mb-1 rounded-lg"
                   color="primary"
                   @click="closeMobileDrawer"
@@ -245,7 +272,7 @@ watch(isMobile, (mobile) => {
           v-if="isBuyer"
           to="/cart"
           :prepend-icon="isBuyer ? 'mdi-cart' : 'mdi-cart-outline'"
-          title="Cart"
+          :title="t('nav.cart')"
           class="mt-2 rounded-lg"
           color="primary"
           @click="closeMobileDrawer"
@@ -267,10 +294,11 @@ watch(isMobile, (mobile) => {
 
       <div v-if="isBuyer" class="buyer-field-mark">
         <img src="/assets/buyer-field-carabao.svg" alt="" />
-        <span class="buyer-field-mark-caption">From field to future.</span>
+        <span class="buyer-field-mark-caption">{{ t("nav.fieldToFuture") }}</span>
       </div>
 
     <footer class="sidebar-footer">
+      <LanguageSelector variant="sidebar" />
       <v-divider v-if="!isBuyer" class="mx-4" />
 
       <v-list nav class="pa-2 pb-0">
@@ -279,8 +307,8 @@ watch(isMobile, (mobile) => {
         </div>
         <v-list-item
           :prepend-icon="isDark ? 'mdi-weather-sunny' : 'mdi-weather-night'"
-          :title="themeLabel"
-          :aria-label="isDark ? 'Switch to light theme' : 'Switch to dark theme'"
+          :title="$tx(themeLabel)"
+          :aria-label="isDark ? $tx('Switch to light theme') : $tx('Switch to dark theme')"
           class="rounded-lg"
           @click="toggleTheme"
         />

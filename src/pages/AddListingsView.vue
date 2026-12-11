@@ -25,7 +25,7 @@ const handleListingCreated = () => {
           prepend-icon="mdi-arrow-left"
           @click="goBack"
         >
-          Back to Seller Dashboard
+          {{ $tx('Back to Seller Dashboard') }}
         </v-btn>
         <SellerListings @created="handleListingCreated" />
       </v-container>

@@ -11,26 +11,31 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 import Layouts from 'vite-plugin-vue-layouts-next'
 import Vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 import { createAiListingNodeHandler } from './server/aiListingMiddleware.ts'
+import { createAiTranslateNodeHandler } from './server/aiTranslateMiddleware.ts'
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const serverEnv = loadEnv(mode, process.cwd(), '')
-  const aiListingMiddleware = createAiListingNodeHandler(() => ({
+  const getServerAiEnv = () => ({
     groqApiKey: process.env.GROQ_API_KEY || serverEnv.GROQ_API_KEY,
     groqModel: process.env.GROQ_MODEL || serverEnv.GROQ_MODEL || 'qwen/qwen3.8-27b',
     supabaseUrl: process.env.VITE_SUPABASE_URL || serverEnv.VITE_SUPABASE_URL,
     supabaseAnonKey: process.env.VITE_SUPABASE_ANON_KEY || serverEnv.VITE_SUPABASE_ANON_KEY,
-  }))
+  })
+  const aiListingMiddleware = createAiListingNodeHandler(getServerAiEnv)
+  const aiTranslateMiddleware = createAiTranslateNodeHandler(getServerAiEnv)
 
   return {
   plugins: [
     {
-      name: 'siklo-ai-listing-endpoint',
+      name: 'siklo-ai-endpoints',
       configureServer(server) {
         server.middlewares.use(aiListingMiddleware)
+        server.middlewares.use(aiTranslateMiddleware)
       },
       configurePreviewServer(server) {
         server.middlewares.use(aiListingMiddleware)
+        server.middlewares.use(aiTranslateMiddleware)
       },
     },
     VueRouter({

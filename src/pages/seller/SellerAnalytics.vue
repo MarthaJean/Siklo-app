@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tx, txQuantity } from "@/stores/locale";
 import { computed, onMounted, ref, watch } from "vue";
 import { fetchSellerAnalyticsOrders, fetchSellerListingsAllPages } from "@/services/sellerAnalyticsService";
 import SellerAnalyticsMascot from "@/pages/seller/SellerAnalyticsMascot.vue";
@@ -265,26 +266,26 @@ const bestSellerBarWidth = (item: (typeof sellers.value)[number]) => {
 };
 const comparisonText = (percent: number | null) => percent === null
   ? "Comparison unavailable"
-  : `${percent > 0 ? "+" : ""}${percent}% vs preceding period`;
+  : tx("{percent}% vs preceding period", { percent: `${percent > 0 ? "+" : ""}${percent}` });
 </script>
 
 <template>
   <div class="seller-analytics" :aria-busy="loading">
     <div class="analytics-toolbar">
-      <v-select v-model="range" :items="rangeItems" item-title="title" item-value="value" label="Reporting range" density="comfortable" variant="outlined" hide-details class="analytics-range" />
+      <v-select v-model="range" :items="rangeItems" :item-title="(o) => $tx(o.title)" item-value="value" :label="$tx('Reporting range')" density="comfortable" variant="outlined" hide-details class="analytics-range" />
       <template v-if="range === 'custom'">
-        <v-text-field v-model="customStart" type="date" label="From" density="comfortable" variant="outlined" hide-details class="analytics-date" />
-        <v-text-field v-model="customEnd" type="date" label="Through" density="comfortable" variant="outlined" hide-details class="analytics-date" />
+        <v-text-field v-model="customStart" type="date" :label="$tx('From')" density="comfortable" variant="outlined" hide-details class="analytics-date" />
+        <v-text-field v-model="customEnd" type="date" :label="$tx('Through')" density="comfortable" variant="outlined" hide-details class="analytics-date" />
       </template>
-      <v-btn variant="outlined" prepend-icon="mdi-refresh" :loading="loading" @click="load">Refresh</v-btn>
+      <v-btn variant="outlined" prepend-icon="mdi-refresh" :loading="loading" @click="load">{{ $tx('Refresh') }}</v-btn>
     </div>
 
     <v-alert v-if="invalidCustomRange" type="warning" variant="tonal" class="mb-4" role="alert">
-      Choose valid dates with an end date on or after the start date and not in the future.
+      {{ $tx('Choose valid dates with an end date on or after the start date and not in the future.') }}
     </v-alert>
     <v-alert v-if="error" type="error" variant="tonal" class="analytics-state" role="alert">
-      {{ error }}
-      <template #append><v-btn variant="text" :loading="loading" @click="load">Retry</v-btn></template>
+      {{ $tx(error) }}
+      <template #append><v-btn variant="text" :loading="loading" @click="load">{{ $tx('Retry') }}</v-btn></template>
     </v-alert>
 
     <SellerAnalyticsMascot
@@ -297,66 +298,66 @@ const comparisonText = (percent: number | null) => percent === null
       @retry="load"
     />
 
-    <div v-if="loading && !error && !invalidCustomRange" class="analytics-skeleton" role="status" aria-label="Loading Seller analytics">
+    <div v-if="loading && !error && !invalidCustomRange" class="analytics-skeleton" role="status" :aria-label="$tx('Loading Seller analytics')">
       <div v-for="item in 5" :key="item" class="analytics-skeleton-metric"></div>
       <div class="analytics-skeleton-panel"></div>
     </div>
     <template v-else-if="!error && !invalidCustomRange">
       <p v-if="hasNoActivity" class="analytics-period-empty">
-        No matching orders or completed sales in this period. Choose another date range to view activity.
+        {{ $tx('No matching orders or completed sales in this period. Choose another date range to view activity.') }}
       </p>
-      <section class="analytics-metrics" aria-label="Sales summary">
+      <section class="analytics-metrics" :aria-label="$tx('Sales summary')">
         <article>
           <v-icon icon="mdi-cash-check" size="24" aria-hidden="true" />
-          <span class="analytics-metric-label">Completed goods sales</span>
+          <span class="analytics-metric-label">{{ $tx('Completed goods sales') }}</span>
           <strong class="analytics-metric-value">{{ formatPhpCentavos(goodsSalesCents) }}</strong>
-          <small class="analytics-metric-description">{{ comparisonText(salesGrowth) }}</small>
+          <small class="analytics-metric-description">{{ $tx(comparisonText(salesGrowth)) }}</small>
         </article>
         <article>
           <v-icon icon="mdi-check-circle" size="24" aria-hidden="true" />
-          <span class="analytics-metric-label">Completed orders</span>
+          <span class="analytics-metric-label">{{ $tx('Completed orders') }}</span>
           <strong class="analytics-metric-value">{{ completedOrders.length }}</strong>
-          <small class="analytics-metric-description">{{ comparisonText(completedOrdersGrowth) }}</small>
+          <small class="analytics-metric-description">{{ $tx(comparisonText(completedOrdersGrowth)) }}</small>
         </article>
         <article class="quantity-metric">
           <v-icon icon="mdi-weight" size="24" aria-hidden="true" />
-          <span class="analytics-metric-label">Goods sold</span>
+          <span class="analytics-metric-label">{{ $tx('Goods sold') }}</span>
           <div v-if="completedGoodsByUnit.length" class="analytics-metric-value unit-total-list">
             <strong v-for="unit in completedGoodsByUnit" :key="unit.unit">
               <span>{{ unit.quantity }}</span><small>{{ quantityUnitLabel(unit.unit, unit.quantity) }}</small>
             </strong>
           </div>
           <strong v-else class="analytics-metric-value">0</strong>
-          <small class="analytics-metric-description">Persisted quantities; current units</small>
+          <small class="analytics-metric-description">{{ $tx('Persisted quantities; current units') }}</small>
         </article>
         <article>
           <v-icon icon="mdi-chart-box" size="24" aria-hidden="true" />
-          <span class="analytics-metric-label">Average goods subtotal</span>
+          <span class="analytics-metric-label">{{ $tx('Average goods subtotal') }}</span>
           <strong class="analytics-metric-value">{{ formatPhpCentavos(averageGoodsSubtotalCents) }}</strong>
-          <small class="analytics-metric-description">Goods sales ÷ eligible completed orders</small>
+          <small class="analytics-metric-description">{{ $tx('Goods sales ÷ eligible completed orders') }}</small>
         </article>
         <article>
           <v-icon icon="mdi-receipt-text" size="24" aria-hidden="true" />
-          <span class="analytics-metric-label">Orders received</span>
+          <span class="analytics-metric-label">{{ $tx('Orders received') }}</span>
           <strong class="analytics-metric-value">{{ distinctReceivedCount }}</strong>
-          <small class="analytics-metric-description">{{ comparisonText(receivedOrdersGrowth) }}</small>
+          <small class="analytics-metric-description">{{ $tx(comparisonText(receivedOrdersGrowth)) }}</small>
         </article>
       </section>
 
       <div class="analytics-chart-grid">
         <section class="analytics-panel sales-panel" aria-labelledby="sales-trend-heading">
           <div class="analytics-panel-heading">
-            <div><p>COMPLETED COHORT / {{ customRangeLabel.toUpperCase() }}</p><h2 id="sales-trend-heading">Sales performance</h2></div>
-            <v-btn-toggle v-model="chartMode" mandatory density="compact" divided aria-label="Chart measure">
-              <v-btn value="sales" aria-label="Show goods sales">Sales</v-btn>
-              <v-btn value="orders" aria-label="Show completed orders">Orders</v-btn>
+            <div><p>{{ $tx('COMPLETED COHORT /') }} {{ customRangeLabel.toUpperCase() }}</p><h2 id="sales-trend-heading">{{ $tx('Sales performance') }}</h2></div>
+            <v-btn-toggle v-model="chartMode" mandatory density="compact" divided :aria-label="$tx('Chart measure')">
+              <v-btn value="sales" :aria-label="$tx('Show goods sales')">{{ $tx('Sales') }}</v-btn>
+              <v-btn value="orders" :aria-label="$tx('Show completed orders')">{{ $tx('Orders') }}</v-btn>
             </v-btn-toggle>
           </div>
-          <div v-if="!chartHasData" class="analytics-inline-empty">No completed sales in this date range.</div>
+          <div v-if="!chartHasData" class="analytics-inline-empty">{{ $tx('No completed sales in this date range.') }}</div>
           <template v-else>
             <svg class="sales-chart" viewBox="0 0 680 240" role="img" aria-labelledby="sales-chart-title sales-chart-desc">
-              <title id="sales-chart-title">{{ chartMode === "sales" ? "Completed goods sales" : "Completed order count" }} over time</title>
-              <desc id="sales-chart-desc">Values use completed_at timestamps. Sales show persisted goods subtotals and exclude delivery fees.</desc>
+              <title id="sales-chart-title">{{ chartMode === "sales" ? $tx('Completed goods sales') : $tx('Completed order count') }} {{ $tx('over time') }}</title>
+              <desc id="sales-chart-desc">{{ $tx('Values use completed_at timestamps. Sales show persisted goods subtotals and exclude delivery fees.') }}</desc>
               <g v-for="tick in chartTicks" :key="tick.y">
                 <line x1="78" x2="662" :y1="tick.y" :y2="tick.y" class="chart-gridline" />
                 <text x="69" :y="tick.y + 4" text-anchor="end" class="chart-axis-label">{{ chartTickLabel(tick.value) }}</text>
@@ -369,28 +370,28 @@ const comparisonText = (percent: number | null) => percent === null
             </svg>
             <div class="chart-labels"><span v-for="(point, index) in salesSeries" v-show="index === 0 || index === salesSeries.length - 1" :key="point.key">{{ point.label }}</span></div>
           </template>
-          <p class="analytics-disclosure">Completed sales use completed_at and persisted goods subtotals only; date-specific completed metrics exclude missing completion timestamps.</p>
+          <p class="analytics-disclosure">{{ $tx('Completed sales use completed_at and persisted goods subtotals only; date-specific completed metrics exclude missing completion timestamps.') }}</p>
         </section>
 
         <section class="analytics-panel status-panel" aria-labelledby="status-heading">
-          <div class="analytics-panel-heading"><div><p>RECEIVED COHORT / CURRENT STATUS</p><h2 id="status-heading">Order status</h2></div><v-btn variant="text" color="primary" append-icon="mdi-arrow-right" to="/mylistings?section=transactions">View orders</v-btn></div>
+          <div class="analytics-panel-heading"><div><p>{{ $tx('RECEIVED COHORT / CURRENT STATUS') }}</p><h2 id="status-heading">{{ $tx('Order status') }}</h2></div><v-btn variant="text" color="primary" append-icon="mdi-arrow-right" to="/mylistings?section=transactions">{{ $tx('View orders') }}</v-btn></div>
           <div class="donut-layout">
-            <svg viewBox="0 0 42 42" class="status-donut" role="img" :aria-label="`Order status distribution for ${receivedOrders.length} received orders`">
+            <svg viewBox="0 0 42 42" class="status-donut" role="img" :aria-label="$tx('Order status distribution for {count} received orders', { count: receivedOrders.length })">
               <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="rgba(var(--v-theme-on-surface), .08)" stroke-width="5" />
               <circle v-for="segment in donutSegments" :key="segment.status" cx="21" cy="21" r="15.915" fill="transparent" :stroke="segment.color" stroke-width="5" :stroke-dasharray="`${segment.length} ${100 - segment.length}`" :stroke-dashoffset="-segment.offset" transform="rotate(-90 21 21)" />
               <text x="21" y="20" text-anchor="middle" class="donut-total">{{ receivedOrders.length }}</text>
-              <text x="21" y="25" text-anchor="middle" class="donut-total-label">orders</text>
+              <text x="21" y="25" text-anchor="middle" class="donut-total-label">{{ $tx('orders') }}</text>
             </svg>
-            <ul><li v-for="segment in donutSegments" :key="segment.status"><span :style="{ background: segment.color }"></span><strong>{{ segment.count }}</strong><span class="status-share">{{ Math.round(segment.share * 100) }}%</span><span class="status-name">{{ segment.label }}</span></li></ul>
+            <ul><li v-for="segment in donutSegments" :key="segment.status"><span :style="{ background: segment.color }"></span><strong>{{ segment.count }}</strong><span class="status-share">{{ Math.round(segment.share * 100) }}%</span><span class="status-name">{{ $tx(segment.label) }}</span></li></ul>
           </div>
-          <p class="analytics-disclosure">All orders received in the selected created_at period; status is current. Shares use {{ receivedOrders.length }} received orders.</p>
+          <p class="analytics-disclosure">{{ $tx('All orders received in the selected created_at period; status is current. Shares use') }} {{ receivedOrders.length }} {{ $tx('received orders.') }}</p>
         </section>
       </div>
 
       <div class="analytics-detail-grid">
         <section class="analytics-panel" aria-labelledby="goods-heading">
-          <div class="analytics-panel-heading"><div><p>COMPLETED GOODS</p><h2 id="goods-heading">Best-selling goods</h2></div><v-select v-model="bestSellerSort" :items="[{ title: 'By value', value: 'value' }, { title: 'By quantity', value: 'quantity' }]" item-title="title" item-value="value" label="Sort goods" density="compact" variant="outlined" hide-details class="goods-sort" /></div>
-          <div v-if="!sellers.length" class="analytics-inline-empty">No completed goods in this range.</div>
+          <div class="analytics-panel-heading"><div><p>{{ $tx('COMPLETED GOODS') }}</p><h2 id="goods-heading">{{ $tx('Best-selling goods') }}</h2></div><v-select v-model="bestSellerSort" :items="[{ title: 'By value', value: 'value' }, { title: 'By quantity', value: 'quantity' }]" :item-title="(o) => $tx(o.title)" item-value="value" :label="$tx('Sort goods')" density="compact" variant="outlined" hide-details class="goods-sort" /></div>
+          <div v-if="!sellers.length" class="analytics-inline-empty">{{ $tx('No completed goods in this range.') }}</div>
           <div v-else class="seller-goods-groups">
             <section v-for="group in sellerGroups" :key="group.unit || 'value'">
               <h3 v-if="bestSellerSort === 'quantity'" class="seller-goods-unit-heading">{{ group.unit }}</h3>
@@ -403,69 +404,69 @@ const comparisonText = (percent: number | null) => percent === null
                   <span v-else class="inventory-image-fallback"><v-icon icon="mdi-package-variant-closed" /></span>
                   <div class="seller-goods-copy">
                     <strong>{{ item.title }}</strong>
-                    <small>{{ item.quantity }} {{ item.unit }} · {{ formatPhpCentavos(item.cents) }} at persisted item prices</small>
+                    <small>{{ item.quantity }} {{ item.unit }} · {{ formatPhpCentavos(item.cents) }} {{ $tx('at persisted item prices') }}</small>
                     <span class="seller-goods-bar" aria-hidden="true"><span :style="{ width: bestSellerBarWidth(item) }"></span></span>
                   </div>
                 </li>
               </ol>
             </section>
           </div>
-          <p class="analytics-disclosure">Names, images, and units are current listing joins; units are shown separately when different. Historical revenue uses persisted item prices, never current listing prices.</p>
+          <p class="analytics-disclosure">{{ $tx('Names, images, and units are current listing joins; units are shown separately when different. Historical revenue uses persisted item prices, never current listing prices.') }}</p>
         </section>
 
         <section class="analytics-panel" aria-labelledby="financial-heading">
-          <div class="analytics-panel-heading"><div><p>SELLER ORDER FINANCIALS</p><h2 id="financial-heading">Financial summary</h2></div></div>
+          <div class="analytics-panel-heading"><div><p>{{ $tx('SELLER ORDER FINANCIALS') }}</p><h2 id="financial-heading">{{ $tx('Financial summary') }}</h2></div></div>
           <dl class="financial-list">
-            <div><dt>Goods subtotals</dt><dd>{{ formatPhpCentavos(goodsSalesCents) }}</dd></div>
-            <div><dt>Delivery fees</dt><dd>{{ formatPhpCentavos(deliveryFeesCents) }}</dd></div>
-            <div class="financial-total"><dt>Persisted order totals</dt><dd>{{ formatPhpCentavos(persistedOrderCents) }}</dd></div>
-            <div><dt>Recorded simulated payments</dt><dd>Not attributable</dd></div>
-            <div><dt>Recorded down payments / refunds</dt><dd>Not attributable</dd></div>
+            <div><dt>{{ $tx('Goods subtotals') }}</dt><dd>{{ formatPhpCentavos(goodsSalesCents) }}</dd></div>
+            <div><dt>{{ $tx('Delivery fees') }}</dt><dd>{{ formatPhpCentavos(deliveryFeesCents) }}</dd></div>
+            <div class="financial-total"><dt>{{ $tx('Persisted order totals') }}</dt><dd>{{ formatPhpCentavos(persistedOrderCents) }}</dd></div>
+            <div><dt>{{ $tx('Recorded simulated payments') }}</dt><dd>{{ $tx('Not attributable') }}</dd></div>
+            <div><dt>{{ $tx('Recorded down payments / refunds') }}</dt><dd>{{ $tx('Not attributable') }}</dd></div>
           </dl>
-          <p class="analytics-disclosure">These are persisted Seller-order amounts. Payment summaries are checkout-wide and can include multiple Sellers, so payment, down-payment, and refund amounts cannot be allocated to this Seller. Legacy payments with no record are Not recorded. Payment amounts are simulated. No real money is transferred through SIKLO.</p>
+          <p class="analytics-disclosure">{{ $tx('These are persisted Seller-order amounts. Payment summaries are checkout-wide and can include multiple Sellers, so payment, down-payment, and refund amounts cannot be allocated to this Seller. Legacy payments with no record are Not recorded. Payment amounts are simulated. No real money is transferred through SIKLO.') }}</p>
         </section>
       </div>
 
-      <section class="analytics-insights" aria-label="Customer and fulfillment insights">
-        <article><v-icon icon="mdi-account-multiple" /><div><span>Unique Buyers</span><strong>{{ distinctBuyers }}</strong><small>Orders received by created_at</small></div></article>
-        <article><v-icon icon="mdi-account-check" /><div><span>Completed Buyers</span><strong>{{ completedBuyers }}</strong><small>Eligible completed_at cohort</small></div></article>
-        <article><v-icon icon="mdi-account-multiple-check" /><div><span>Repeat Buyers</span><strong>{{ repeatBuyers }}</strong><small>At least 2 eligible completed orders</small></div></article>
-        <article><v-icon icon="mdi-truck-check" /><div><span>Seller Delivery / pickup</span><strong>{{ sellerDeliveryOrders }} / {{ pickupOrders }}</strong><small>Received orders · Seller Delivery / Buyer Pickup</small></div></article>
-        <article><v-icon icon="mdi-chart-donut" /><div><span>Completion rate</span><strong>{{ completionRate === null ? "—" : `${Math.round(completionRate * 100)}%` }}</strong><small>{{ currentStatusCompleted }} completed of {{ distinctReceivedCount }} received</small></div></article>
-        <article><v-icon icon="mdi-close-circle-outline" /><div><span>Closed rate</span><strong>{{ closedRate === null ? "—" : `${Math.round(closedRate * 100)}%` }}</strong><small>{{ closedOrders }} cancelled / declined of {{ distinctReceivedCount }} received</small></div></article>
+      <section class="analytics-insights" :aria-label="$tx('Customer and fulfillment insights')">
+        <article><v-icon icon="mdi-account-multiple" /><div><span>{{ $tx('Unique Buyers') }}</span><strong>{{ distinctBuyers }}</strong><small>{{ $tx('Orders received by created_at') }}</small></div></article>
+        <article><v-icon icon="mdi-account-check" /><div><span>{{ $tx('Completed Buyers') }}</span><strong>{{ completedBuyers }}</strong><small>{{ $tx('Eligible completed_at cohort') }}</small></div></article>
+        <article><v-icon icon="mdi-account-multiple-check" /><div><span>{{ $tx('Repeat Buyers') }}</span><strong>{{ repeatBuyers }}</strong><small>{{ $tx('At least 2 eligible completed orders') }}</small></div></article>
+        <article><v-icon icon="mdi-truck-check" /><div><span>{{ $tx('Seller Delivery / pickup') }}</span><strong>{{ sellerDeliveryOrders }} / {{ pickupOrders }}</strong><small>{{ $tx('Received orders · Seller Delivery / Buyer Pickup') }}</small></div></article>
+        <article><v-icon icon="mdi-chart-donut" /><div><span>{{ $tx('Completion rate') }}</span><strong>{{ completionRate === null ? "—" : `${Math.round(completionRate * 100)}%` }}</strong><small>{{ currentStatusCompleted }} {{ $tx('completed of') }} {{ distinctReceivedCount }} {{ $tx('received') }}</small></div></article>
+        <article><v-icon icon="mdi-close-circle-outline" /><div><span>{{ $tx('Closed rate') }}</span><strong>{{ closedRate === null ? "—" : `${Math.round(closedRate * 100)}%` }}</strong><small>{{ closedOrders }} {{ $tx('cancelled / declined of') }} {{ distinctReceivedCount }} {{ $tx('received') }}</small></div></article>
       </section>
 
       <p v-if="missingTimestamps" class="analytics-disclosure timestamp-disclosure">
-        {{ missingTimestamps }} currently completed order{{ missingTimestamps === 1 ? "" : "s" }} in the loaded Seller order history lack a valid completed_at timestamp and are excluded from date-specific completed metrics.
+        {{ missingTimestamps }} {{ $tx('currently completed order') }}{{ missingTimestamps === 1 ? "" : "s" }} {{ $tx('in the loaded Seller order history lack a valid completed_at timestamp and are excluded from date-specific completed metrics.') }}
       </p>
 
       <section class="analytics-panel inventory-panel" aria-labelledby="inventory-heading">
         <div class="analytics-panel-heading inventory-heading">
-          <div><p>CURRENT SELLER STOCK</p><h2 id="inventory-heading">Inventory</h2></div>
-          <div class="inventory-actions"><v-btn variant="outlined" prepend-icon="mdi-package-variant" @click="emit('manageListings')">Manage listings</v-btn><v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="emit('addListing')">Add listing</v-btn></div>
+          <div><p>{{ $tx('CURRENT SELLER STOCK') }}</p><h2 id="inventory-heading">{{ $tx('Inventory') }}</h2></div>
+          <div class="inventory-actions"><v-btn variant="outlined" prepend-icon="mdi-package-variant" @click="emit('manageListings')">{{ $tx('Manage listings') }}</v-btn><v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="emit('addListing')">{{ $tx('Add listing') }}</v-btn></div>
         </div>
-        <div class="inventory-ledger" aria-label="Inventory counts">
-          <div><span>Total listings</span><strong>{{ listings.length }}</strong></div>
-          <div><span>Active</span><strong>{{ activeListings.length }}</strong></div>
-          <div><span>Inactive</span><strong>{{ inactiveListings.length }}</strong></div>
-          <div><span>Out of stock</span><strong>{{ outOfStockListings.length }}</strong></div>
-          <div><span>With reservations</span><strong>{{ reservedListings.length }}</strong></div>
-          <div><span>Reserved quantity</span><strong>{{ reservedQuantity }}</strong></div>
+        <div class="inventory-ledger" :aria-label="$tx('Inventory counts')">
+          <div><span>{{ $tx('Total listings') }}</span><strong>{{ listings.length }}</strong></div>
+          <div><span>{{ $tx('Active') }}</span><strong>{{ activeListings.length }}</strong></div>
+          <div><span>{{ $tx('Inactive') }}</span><strong>{{ inactiveListings.length }}</strong></div>
+          <div><span>{{ $tx('Out of stock') }}</span><strong>{{ outOfStockListings.length }}</strong></div>
+          <div><span>{{ $tx('With reservations') }}</span><strong>{{ reservedListings.length }}</strong></div>
+          <div><span>{{ $tx('Reserved quantity') }}</span><strong>{{ reservedQuantity }}</strong></div>
         </div>
-        <div v-if="!listings.length" class="analytics-inline-empty">No Seller listings are available.</div>
+        <div v-if="!listings.length" class="analytics-inline-empty">{{ $tx('No Seller listings are available.') }}</div>
         <div v-else class="analytics-inventory-wrap">
-          <table class="analytics-inventory" aria-label="Current Seller listing inventory and period sales">
-            <thead><tr><th scope="col">Material</th><th scope="col">Status</th><th scope="col">Available</th><th scope="col">Reserved</th><th scope="col">Sold this period</th></tr></thead>
+          <table class="analytics-inventory" :aria-label="$tx('Current Seller listing inventory and period sales')">
+            <thead><tr><th scope="col">{{ $tx('Material') }}</th><th scope="col">{{ $tx('Status') }}</th><th scope="col">{{ $tx('Available') }}</th><th scope="col">{{ $tx('Reserved') }}</th><th scope="col">{{ $tx('Sold this period') }}</th></tr></thead>
             <tbody><tr v-for="listing in listings" :key="listing.id">
-              <td data-label="Material"><div class="inventory-material"><v-img v-if="listing.image_url" :src="listing.image_url" :alt="listing.title || 'Material'" cover width="48" height="48"><template #error><span class="inventory-image-fallback"><v-icon icon="mdi-package-variant-closed" /></span></template></v-img><span v-else class="inventory-image-fallback"><v-icon icon="mdi-package-variant-closed" /></span><span><strong>{{ listing.title || `Listing #${listing.id}` }}</strong><small>{{ listing.type || "Material" }} · {{ listing.measurement_unit || "unit unavailable" }}</small></span></div></td>
-              <td data-label="Status"><span class="inventory-mobile-label">Status</span><span class="inventory-status" :class="{ inactive: (listing.status || 'active').toLowerCase() !== 'active' }">{{ (listing.status || "active").toLowerCase() === "active" ? "Active" : "Inactive" }}</span></td>
-              <td data-label="Available"><span class="inventory-mobile-label">Available</span>{{ availableQuantity(listing) === null ? "Not tracked" : `${availableQuantity(listing)} ${listing.measurement_unit || ""}` }}</td>
-              <td data-label="Reserved"><span class="inventory-mobile-label">Reserved</span>{{ listing.stock_reserved || 0 }} {{ listing.measurement_unit || "" }}</td>
-              <td data-label="Sold this period"><span class="inventory-mobile-label">Sold this period</span>{{ periodSold(listing) }} {{ listing.measurement_unit || "" }}</td>
+              <td data-label="Material"><div class="inventory-material"><v-img v-if="listing.image_url" :src="listing.image_url" :alt="listing.title || $tx('Material')" cover width="48" height="48"><template #error><span class="inventory-image-fallback"><v-icon icon="mdi-package-variant-closed" /></span></template></v-img><span v-else class="inventory-image-fallback"><v-icon icon="mdi-package-variant-closed" /></span><span><strong>{{ listing.title || $tx('Listing #{id}', { id: listing.id }) }}</strong><small>{{ listing.type || $tx('Material') }} · {{ listing.measurement_unit || $tx('unit unavailable') }}</small></span></div></td>
+              <td data-label="Status"><span class="inventory-mobile-label">{{ $tx('Status') }}</span><span class="inventory-status" :class="{ inactive: (listing.status || 'active').toLowerCase() !== 'active' }">{{ (listing.status || "active").toLowerCase() === "active" ? $tx('Active') : $tx('Inactive') }}</span></td>
+              <td data-label="Available"><span class="inventory-mobile-label">{{ $tx('Available') }}</span>{{ availableQuantity(listing) === null ? $tx('Not tracked') : txQuantity(availableQuantity(listing) ?? 0, listing.measurement_unit) }}</td>
+              <td data-label="Reserved"><span class="inventory-mobile-label">{{ $tx('Reserved') }}</span>{{ listing.stock_reserved || 0 }} {{ listing.measurement_unit || "" }}</td>
+              <td :data-label="$tx('Sold this period')"><span class="inventory-mobile-label">{{ $tx('Sold this period') }}</span>{{ periodSold(listing) }} {{ listing.measurement_unit || "" }}</td>
             </tr></tbody>
           </table>
         </div>
-        <p class="analytics-disclosure">Current inventory only; stock is not reconstructed from sales. Period sold quantities use completed persisted order items and current listing units.</p>
+        <p class="analytics-disclosure">{{ $tx('Current inventory only; stock is not reconstructed from sales. Period sold quantities use completed persisted order items and current listing units.') }}</p>
       </section>
     </template>
   </div>

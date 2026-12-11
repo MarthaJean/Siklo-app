@@ -18,6 +18,9 @@ export interface GenerateListingSuggestionsResult {
 }
 
 const MAX_UPLOAD_DIMENSION = 1280;
+// The hosted endpoint rejects request bodies over 4.5 MB, so a photo that is small
+// in pixels but heavy in bytes must be re-encoded too.
+const MAX_ENCODED_IMAGE_LENGTH = 3_000_000;
 
 const readFileAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -60,11 +63,11 @@ const prepareImageForAi = async (file: File): Promise<string> => {
     });
 
     const largest = Math.max(img.naturalWidth, img.naturalHeight);
-    if (!largest || largest <= MAX_UPLOAD_DIMENSION) {
+    if (!largest || (largest <= MAX_UPLOAD_DIMENSION && rawDataUrl.length <= MAX_ENCODED_IMAGE_LENGTH)) {
       return rawDataUrl;
     }
 
-    const scale = MAX_UPLOAD_DIMENSION / largest;
+    const scale = Math.min(1, MAX_UPLOAD_DIMENSION / largest);
     const width = Math.max(1, Math.round(img.naturalWidth * scale));
     const height = Math.max(1, Math.round(img.naturalHeight * scale));
     const canvas = document.createElement("canvas");
@@ -72,6 +75,9 @@ const prepareImageForAi = async (file: File): Promise<string> => {
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return rawDataUrl;
+    // JPEG has no transparency; without a fill, transparent pixels turn black.
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
     ctx.drawImage(img, 0, 0, width, height);
     return canvas.toDataURL("image/jpeg", 0.86);
   } catch {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useAuthUserStore } from "@/stores/authUser";
+import { useI18n } from "@/stores/locale";
 import {
   DISTANCE_RADIUS_OPTIONS,
 } from "@/utils/proximity";
@@ -27,9 +28,12 @@ const emit = defineEmits<{
 }>();
 
 const authStore = useAuthUserStore();
+const { t } = useI18n();
 const savedLocation = computed(() => authStore.savedLocation);
 const shortLocation = computed(() => formatLocationShort(savedLocation.value));
 const isApproximate = computed(() => isApproximateLocation(savedLocation.value));
+const radiusOptionLabel = (km: number | null) =>
+  km === null ? t("marketplace.anyDistance") : t("marketplace.withinKm", { km });
 
 const selectRadius = (radius: number | null) => {
   if (!savedLocation.value && radius !== null) {
@@ -41,7 +45,7 @@ const selectRadius = (radius: number | null) => {
 </script>
 
 <template>
-  <section class="location-context" aria-label="Marketplace location discovery">
+  <section class="location-context" :aria-label="$tx('Marketplace location discovery')">
     <div class="location-context-row">
       <div class="location-context-copy">
         <span class="location-icon-wrap" aria-hidden="true">
@@ -53,22 +57,21 @@ const selectRadius = (radius: number | null) => {
         <div class="location-text">
           <template v-if="savedLocation">
             <div class="location-heading-line">
-              <strong>Discover goods near you</strong>
+              <strong>{{ t("marketplace.discoverNearYou") }}</strong>
               <span v-if="nearbyCount !== null" class="location-count-pill">
-                {{ nearbyCount }} {{ nearbyCount === 1 ? "nearby good" : "nearby goods" }}
+                {{ t("marketplace.nearbyCount", { count: nearbyCount }) }}
               </span>
             </div>
             <p>
-              Showing products prioritized near
-              <strong>{{ shortLocation }}</strong><template v-if="isApproximate"> (approximate area)</template>.
+              {{ t("marketplace.showingPrioritizedNear", { location: shortLocation }) }}<template v-if="isApproximate"> ({{ t("location.precisionLocality") }})</template>
             </p>
           </template>
           <template v-else>
             <div class="location-heading-line">
-              <strong>Set your location to discover nearby sellers</strong>
+              <strong>{{ t("location.setLocation") }}</strong>
             </div>
             <p>
-              Add your location manually or with GPS to prioritize nearby goods, filter by distance, and preview road routes.
+              {{ t("marketplace.setLocationPrompt") }}
             </p>
           </template>
         </div>
@@ -81,9 +84,10 @@ const selectRadius = (radius: number | null) => {
           size="small"
           :prepend-icon="savedLocation ? 'mdi-map-marker-outline' : 'mdi-map-marker-plus-outline'"
           class="location-change-btn"
+          :class="savedLocation ? '' : 'text-white'"
           @click="emit('change-location')"
         >
-          {{ savedLocation ? "Change Location" : "Set Location" }}
+          {{ savedLocation ? t("location.changeLocation") : t("location.setLocation") }}
         </v-btn>
       </div>
     </div>
@@ -92,9 +96,9 @@ const selectRadius = (radius: number | null) => {
       v-if="showRadiusStrip"
       class="radius-strip"
       role="group"
-      aria-label="Filter goods by distance radius"
+      :aria-label="$tx('Filter goods by distance radius')"
     >
-      <span class="radius-label" aria-hidden="true">DISTANCE</span>
+      <span class="radius-label" aria-hidden="true">{{ t("marketplace.distanceLabel") }}</span>
       <button
         v-for="option in DISTANCE_RADIUS_OPTIONS"
         :key="option.label"
@@ -107,12 +111,12 @@ const selectRadius = (radius: number | null) => {
         :aria-pressed="props.maxDistanceKm === option.value"
         :title="
           !savedLocation && option.value !== null
-            ? 'Set your location first to filter by distance'
+            ? t('marketplace.setLocationForSort')
             : undefined
         "
         @click="selectRadius(option.value)"
       >
-        {{ option.label }}
+        {{ $tx(radiusOptionLabel(option.value)) }}
       </button>
     </div>
   </section>

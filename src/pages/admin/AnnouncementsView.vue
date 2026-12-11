@@ -100,32 +100,32 @@ onMounted(() => { void store.fetchAnnouncements(true) })
     <template #content>
       <main class="admin-page admin-announcements">
         <header class="admin-heading admin-heading--actions">
-          <div><p class="admin-eyebrow">SIKLO / ADMINISTRATION</p><h1>Announcements</h1><p>Create and manage marketplace announcements.</p></div>
-          <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="create">New announcement</v-btn>
+          <div><p class="admin-eyebrow">{{ $tx('SIKLO / ADMINISTRATION') }}</p><h1>{{ $tx('Announcements') }}</h1><p>{{ $tx('Create and manage marketplace announcements.') }}</p></div>
+          <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="create">{{ $tx('New announcement') }}</v-btn>
         </header>
 
-        <div v-if="!formOpen && !deleting && (localError || store.error)" class="admin-feedback" role="alert">{{ localError || 'Announcements could not be loaded. Please retry.' }} <button type="button" @click="localError = ''; store.clearError()">Dismiss</button></div>
-        <section class="admin-section" aria-label="Announcement directory">
+        <div v-if="!formOpen && !deleting && (localError || store.error)" class="admin-feedback" role="alert">{{ localError || $tx('Announcements could not be loaded. Please retry.') }} <button type="button" @click="localError = ''; store.clearError()">{{ $tx('Dismiss') }}</button></div>
+        <section class="admin-section" :aria-label="$tx('Announcement directory')">
           <div class="admin-announcement-toolbar" role="search">
-            <v-text-field v-model="search" label="Search announcements" placeholder="Title or description" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable />
-            <v-btn v-if="search" variant="text" color="primary" @click="search = ''">Clear search</v-btn>
-            <span class="admin-results" aria-live="polite">{{ store.isLoading && !store.announcements.length ? 'Loading announcements.' : `${matches.length} of ${store.announcements.length} loaded announcements` }}</span>
+            <v-text-field v-model="search" :label="$tx('Search announcements')" :placeholder="$tx('Title or description')" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable />
+            <v-btn v-if="search" variant="text" color="primary" @click="search = ''">{{ $tx('Clear search') }}</v-btn>
+            <span class="admin-results" aria-live="polite">{{ store.isLoading && !store.announcements.length ? $tx('Loading announcements.') : $tx('{shown} of {total} loaded announcements', { shown: matches.length, total: store.announcements.length }) }}</span>
           </div>
-          <div v-if="store.isLoading && !store.announcements.length" class="admin-state" role="status"><v-progress-circular indeterminate size="24" /> Loading announcements.</div>
-          <div v-else-if="store.error && !store.announcements.length" class="admin-state">Could not load announcements. <v-btn variant="text" color="primary" @click="store.fetchAnnouncements(true)">Retry</v-btn></div>
-          <div v-else-if="!matches.length" class="admin-state">{{ search ? 'No announcements match your search.' : 'No announcements yet.' }}</div>
+          <div v-if="store.isLoading && !store.announcements.length" class="admin-state" role="status"><v-progress-circular indeterminate size="24" /> {{ $tx('Loading announcements.') }}</div>
+          <div v-else-if="store.error && !store.announcements.length" class="admin-state">{{ $tx('Could not load announcements.') }} <v-btn variant="text" color="primary" @click="store.fetchAnnouncements(true)">{{ $tx('Retry') }}</v-btn></div>
+          <div v-else-if="!matches.length" class="admin-state">{{ search ? $tx('No announcements match your search.') : $tx('No announcements yet.') }}</div>
           <template v-else>
             <div class="admin-announcement-list">
               <article v-for="announcement in matches" :key="announcement.id" class="admin-announcement-row">
                 <div class="admin-announcement-image">
-                  <v-img v-if="announcement.image_url" :src="announcement.image_url" :alt="announcement.title" cover><template #error><v-icon icon="mdi-image-broken-variant" size="26" aria-label="Image unavailable" /></template></v-img>
-                  <v-icon v-else icon="mdi-bullhorn" size="27" aria-label="No image" />
+                  <v-img v-if="announcement.image_url" :src="announcement.image_url" :alt="announcement.title" cover><template #error><v-icon icon="mdi-image-broken-variant" size="26" :aria-label="$tx('Image unavailable')" /></template></v-img>
+                  <v-icon v-else icon="mdi-bullhorn" size="27" :aria-label="$tx('No image')" />
                 </div>
-                <div class="admin-announcement-copy"><h2>{{ announcement.title }}</h2><p>{{ announcement.description }}</p><small>Published {{ dateLabel(announcement.created_at) }}</small></div>
-                <div class="admin-announcement-actions"><v-btn variant="text" color="primary" prepend-icon="mdi-pencil" @click="edit(announcement)">Edit</v-btn><v-btn variant="text" color="error" prepend-icon="mdi-delete" @click="openDelete(announcement)">Delete</v-btn></div>
+                <div class="admin-announcement-copy"><h2>{{ announcement.title }}</h2><p>{{ announcement.description }}</p><small>{{ $tx('Published') }} {{ dateLabel(announcement.created_at) }}</small></div>
+                <div class="admin-announcement-actions"><v-btn variant="text" color="primary" prepend-icon="mdi-pencil" @click="edit(announcement)">{{ $tx('Edit') }}</v-btn><v-btn variant="text" color="error" prepend-icon="mdi-delete" @click="openDelete(announcement)">{{ $tx('Delete') }}</v-btn></div>
               </article>
             </div>
-            <div v-if="store.hasMore && !search" class="admin-pagination"><span>Showing {{ store.announcements.length }} loaded announcements</span><v-btn variant="outlined" color="primary" :loading="store.loadingMore" @click="store.loadMoreAnnouncements()">Load more</v-btn></div>
+            <div v-if="store.hasMore && !search" class="admin-pagination"><span>{{ $tx('Showing') }} {{ store.announcements.length }} {{ $tx('loaded announcements') }}</span><v-btn variant="outlined" color="primary" :loading="store.loadingMore" @click="store.loadMoreAnnouncements()">{{ $tx('Load more') }}</v-btn></div>
           </template>
         </section>
         <AnnouncementCreateEditDialog v-model="formOpen" :is-editing="Boolean(editing)" :announcement="editing" :loading="saving" :error-message="localError" @save="save" @cancel="cancelForm" />

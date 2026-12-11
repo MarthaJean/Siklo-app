@@ -70,8 +70,8 @@ function move(direction: 1 | -1) {
     aria-labelledby="inspiration-heading"
   >
     <header class="inspiration-header">
-      <p class="eyebrow">FIELD NOTES / 01—04</p>
-      <h2 id="inspiration-heading">A second life for materials</h2>
+      <p class="eyebrow">{{ $tx('FIELD NOTES / 01—04') }}</p>
+      <h2 id="inspiration-heading">{{ $tx('A second life for materials') }}</h2>
     </header>
 
     <div class="carousel-card">
@@ -94,28 +94,28 @@ function move(direction: 1 | -1) {
             class="carousel-slide"
             role="group"
             aria-roledescription="slide"
-            :aria-label="`${activeIndex + 1} of ${total}: ${activeItem.title}`"
+            :aria-label="$tx('{index} of {total}: {title}', { index: activeIndex + 1, total, title: $tx(activeItem.title) })"
           >
             <div class="slide-icon">
               <v-icon :icon="activeItem.icon" :size="22" color="primary" />
             </div>
             <p class="slide-eyebrow">{{ activeItem.eyebrow }}</p>
             <h3 class="text-h6 font-weight-bold slide-title">
-              {{ activeItem.title }}
+              {{ $tx(activeItem.title) }}
             </h3>
             <p class="text-body-2 text-medium-emphasis slide-copy">
-              {{ activeItem.description }}
+              {{ $tx(activeItem.description) }}
             </p>
 
             <div class="slide-footer">
-              <div class="slide-dots" role="group" aria-label="Choose slide">
+              <div class="slide-dots" role="group" :aria-label="$tx('Choose slide')">
                 <button
                   v-for="(item, index) in items"
                   :key="item.image"
                   type="button"
                   class="slide-dot"
                   :class="{ 'slide-dot--active': activeIndex === index }"
-                  :aria-label="`Show ${item.title}`"
+                  :aria-label="$tx('Show {name}', { name: $tx(item.title) })"
                   :aria-current="activeIndex === index ? 'true' : undefined"
                   @click="goTo(index)"
                 />
@@ -125,7 +125,7 @@ function move(direction: 1 | -1) {
                 <button
                   type="button"
                   class="slide-arrow"
-                  aria-label="Previous slide"
+                  :aria-label="$tx('Previous slide')"
                   @click="move(-1)"
                 >
                   <v-icon icon="mdi-chevron-left" :size="20" />
@@ -133,7 +133,7 @@ function move(direction: 1 | -1) {
                 <button
                   type="button"
                   class="slide-arrow"
-                  aria-label="Next slide"
+                  :aria-label="$tx('Next slide')"
                   @click="move(1)"
                 >
                   <v-icon icon="mdi-chevron-right" :size="20" />

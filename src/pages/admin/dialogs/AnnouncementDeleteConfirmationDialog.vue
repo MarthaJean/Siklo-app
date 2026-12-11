@@ -6,11 +6,11 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean]; confirm: []; c
 <template>
   <v-dialog :model-value="props.modelValue" @update:model-value="value => emit('update:modelValue', value)" max-width="460" persistent>
     <v-card class="admin-delete-card">
-      <p class="admin-eyebrow">SIKLO / ANNOUNCEMENTS</p>
-      <h2>Delete announcement?</h2>
-      <p><strong>{{ props.announcementTitle }}</strong> will be permanently removed from the marketplace. This action cannot be undone.</p>
-      <p v-if="props.errorMessage" class="admin-delete-error" role="alert">{{ props.errorMessage }}</p>
-      <v-card-actions><v-spacer /><v-btn variant="outlined" color="primary" :disabled="props.loading" @click="emit('cancel')">Cancel</v-btn><v-btn variant="flat" color="error" :loading="props.loading" @click="emit('confirm')">Delete announcement</v-btn></v-card-actions>
+      <p class="admin-eyebrow">{{ $tx('SIKLO / ANNOUNCEMENTS') }}</p>
+      <h2>{{ $tx('Delete announcement?') }}</h2>
+      <p><strong>{{ props.announcementTitle }}</strong> {{ $tx('will be permanently removed from the marketplace. This action cannot be undone.') }}</p>
+      <p v-if="props.errorMessage" class="admin-delete-error" role="alert">{{ $tx(props.errorMessage) }}</p>
+      <v-card-actions><v-spacer /><v-btn variant="outlined" color="primary" :disabled="props.loading" @click="emit('cancel')">{{ $tx('Cancel') }}</v-btn><v-btn variant="flat" color="error" :loading="props.loading" @click="emit('confirm')">{{ $tx('Delete announcement') }}</v-btn></v-card-actions>
     </v-card>
   </v-dialog>
 </template>

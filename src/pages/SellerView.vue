@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tx } from "@/stores/locale";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import { storeToRefs } from "pinia";
@@ -12,7 +13,9 @@ import InnerLayoutWrapper from "@/layouts/InnerLayoutWrapper.vue";
 import SellerListWidget from "@/pages/seller/SellerListWidget.vue";
 import type { ListingType } from "@/stores/listingsData";
 import SellerListings from "@/pages/seller/SellerListings.vue";
+import { useI18n } from "@/stores/locale";
 import SellerDeliverySettings from "@/pages/seller/SellerDeliverySettings.vue";
+const { t, orderStatusText } = useI18n();
 import SettingsWidget from "@/pages/account/components/SettingsWidget.vue";
 import SellerOrderDetailsDrawer from "@/pages/seller/SellerOrderDetailsDrawer.vue";
 import SellerAnalytics from "@/pages/seller/SellerAnalytics.vue";
@@ -269,7 +272,7 @@ const handleUpdateTransactionStatus = async (
         transactionsStore.error || "Failed to update transaction status.",
       );
     }
-    toast.success(`Transaction #${transactionId} marked as ${status}.`);
+    toast.success(tx("Transaction #{id} marked as {status}.", { id: transactionId, status: tx(status) }));
   } catch (err) {
     toast.error(
       err instanceof Error ? err.message : "Could not update transaction.",
@@ -330,75 +333,75 @@ onMounted(() => {
       <v-container fluid class="seller-workspace pa-4 pa-md-6">
         <header class="seller-page-header">
           <div>
-            <p class="seller-eyebrow">SIKLO / SELLER WORKSPACE</p>
-            <h1>{{ activeSection === "overview" ? "Seller dashboard" : activeSection === "listings" ? "My listings" : activeSection === "add" ? "Add listing" : activeSection === "analytics" ? "Sales analytics" : activeSection === "transactions" ? "Orders & transactions" : activeSection === "settings" ? "Account settings" : "Messages" }}</h1>
-            <p>{{ activeSection === "overview" ? `Welcome back, ${displayName}.` : activeSection === "listings" ? "Manage your materials and their availability." : activeSection === "add" ? "Publish a material for local Buyers." : activeSection === "analytics" ? "Understand your sales, inventory, and business performance." : activeSection === "transactions" ? "Manage buyer orders, payments, and fulfillment." : activeSection === "settings" ? "Manage your profile, security and delivery." : "Keep conversations moving." }}</p>
+            <p class="seller-eyebrow">{{ t("seller.workspaceKicker") }}</p>
+            <h1>{{ activeSection === "overview" ? t("seller.dashboardTitle") : activeSection === "listings" ? t("seller.myListingsTitle") : activeSection === "add" ? t("seller.addListing") : activeSection === "analytics" ? t("seller.analyticsTitle") : activeSection === "transactions" ? t("nav.ordersTransactions") : activeSection === "settings" ? t("seller.accountSettings") : t("nav.messages") }}</h1>
+            <p>{{ activeSection === "overview" ? t("seller.welcomeBack", { name: displayName }) : activeSection === "listings" ? t("seller.myListingsSubtitle") : activeSection === "add" ? t("seller.addListingSubtitle") : activeSection === "analytics" ? $tx('Understand your sales, inventory, and business performance.') : activeSection === "transactions" ? $tx('Manage buyer orders, payments, and fulfillment.') : activeSection === "settings" ? $tx('Manage your profile, security and delivery.') : $tx('Keep conversations moving.') }}</p>
           </div>
           <div v-if="activeSection === 'overview' || activeSection === 'listings' || activeSection === 'add' || activeSection === 'transactions'" class="seller-header-actions">
-            <v-btn v-if="activeSection === 'transactions'" variant="outlined" prepend-icon="mdi-refresh" :loading="transactionsLoading || ordersLoading" @click="refreshWorkspaceData">Refresh</v-btn>
-            <v-btn v-if="activeSection === 'add'" variant="text" prepend-icon="mdi-arrow-left" @click="setSection('listings')">Back to listings</v-btn>
-            <v-btn v-if="activeSection === 'listings'" variant="outlined" prepend-icon="mdi-refresh" @click="sellerListWidget?.refresh()">Refresh</v-btn>
-            <v-btn v-if="activeSection === 'overview' || activeSection === 'listings'" color="primary" variant="flat" prepend-icon="mdi-plus" :disabled="!canManageListings" @click="setSection('add')">Add listing</v-btn>
+            <v-btn v-if="activeSection === 'transactions'" variant="outlined" prepend-icon="mdi-refresh" :loading="transactionsLoading || ordersLoading" @click="refreshWorkspaceData">{{ t("common.refresh") }}</v-btn>
+            <v-btn v-if="activeSection === 'add'" variant="text" prepend-icon="mdi-arrow-left" @click="setSection('listings')">{{ t("seller.backToListings") }}</v-btn>
+            <v-btn v-if="activeSection === 'listings'" variant="outlined" prepend-icon="mdi-refresh" @click="sellerListWidget?.refresh()">{{ t("common.refresh") }}</v-btn>
+            <v-btn v-if="activeSection === 'overview' || activeSection === 'listings'" color="primary" variant="flat" class="text-white" prepend-icon="mdi-plus" :disabled="!canManageListings" @click="setSection('add')">{{ t("seller.addListing") }}</v-btn>
           </div>
         </header>
 
         <!-- SECTION 1: OVERVIEW -->
         <div v-if="activeSection === 'overview'" class="seller-overview">
-          <div class="seller-metrics" aria-label="Seller overview">
+          <div class="seller-metrics" :aria-label="$tx('Seller overview')">
             <button type="button" class="seller-metric" @click="setSection('listings')">
               <v-icon icon="mdi-package-variant-closed" aria-hidden="true" />
-              <span class="seller-metric-copy"><span>Total listings</span><strong>{{ sellerListings.length }}</strong></span>
+              <span class="seller-metric-copy"><span>{{ t("seller.totalListings") }}</span><strong>{{ sellerListings.length }}</strong></span>
               <v-icon class="seller-metric-arrow" icon="mdi-arrow-right" size="16" aria-hidden="true" />
             </button>
             <button type="button" class="seller-metric" @click="setSection('listings')">
               <v-icon icon="mdi-check-circle" aria-hidden="true" />
-              <span class="seller-metric-copy"><span>Active listings</span><strong>{{ activeListingsCount }}</strong></span>
+              <span class="seller-metric-copy"><span>{{ t("seller.activeListings") }}</span><strong>{{ activeListingsCount }}</strong></span>
               <v-icon class="seller-metric-arrow" icon="mdi-arrow-right" size="16" aria-hidden="true" />
             </button>
             <button type="button" class="seller-metric seller-metric-attention" @click="setSection('transactions')">
               <v-icon icon="mdi-clipboard-text" aria-hidden="true" />
-              <span class="seller-metric-copy"><span>Orders requiring attention</span><strong>{{ pendingSellerOrders.length }}</strong></span>
+              <span class="seller-metric-copy"><span>{{ t("seller.ordersAttention") }}</span><strong>{{ pendingSellerOrders.length }}</strong></span>
               <v-icon class="seller-metric-arrow" icon="mdi-arrow-right" size="16" aria-hidden="true" />
             </button>
             <router-link class="seller-metric" to="/chat">
               <v-icon icon="mdi-message-text" aria-hidden="true" />
-              <span class="seller-metric-copy"><span>Unread messages</span><strong>{{ messagingStore.totalUnread }}</strong></span>
+              <span class="seller-metric-copy"><span>{{ t("seller.unreadMessages") }}</span><strong>{{ messagingStore.totalUnread }}</strong></span>
               <v-icon class="seller-metric-arrow" icon="mdi-arrow-right" size="16" aria-hidden="true" />
             </router-link>
           </div>
           <div class="seller-dashboard-grid">
             <section class="workspace-side-card seller-dashboard-section" aria-labelledby="recent-orders-heading">
-              <div class="section-heading"><div><p class="seller-eyebrow">FULFILLMENT</p><h2 id="recent-orders-heading">Recent orders</h2></div><v-btn variant="text" color="primary" append-icon="mdi-arrow-right" @click="setSection('transactions')">View all orders</v-btn></div>
-              <v-alert v-if="ordersError" type="error" variant="tonal" class="ma-4">{{ ordersError }}</v-alert>
-              <p v-else-if="ordersLoading" class="seller-empty">Loading orders…</p>
-              <p v-else-if="!sellerOrders.length" class="seller-empty">Orders from Buyers will appear here.</p>
+              <div class="section-heading"><div><p class="seller-eyebrow">{{ $tx('FULFILLMENT') }}</p><h2 id="recent-orders-heading">{{ $tx('Recent orders') }}</h2></div><v-btn variant="text" color="primary" append-icon="mdi-arrow-right" @click="setSection('transactions')">{{ $tx('View all orders') }}</v-btn></div>
+              <v-alert v-if="ordersError" type="error" variant="tonal" class="ma-4">{{ $tx(ordersError) }}</v-alert>
+              <p v-else-if="ordersLoading" class="seller-empty">{{ $tx('Loading orders…') }}</p>
+              <p v-else-if="!sellerOrders.length" class="seller-empty">{{ $tx('Orders from Buyers will appear here.') }}</p>
               <button v-for="order in sellerOrders.slice(0, 5)" :key="order.id" type="button" class="seller-order-row" :class="{ 'seller-order-row--pending': orderFilterGroup(order.fulfillment_status) === 'pending' }" @click="openOrder(order)">
-                <span class="seller-order-identity"><strong>#{{ orderReference(order.id) }}</strong><small>{{ order.buyer_display_name || 'Buyer' }} <span aria-hidden="true">·</span> {{ formatShortDate(order.created_at) }}</small></span>
-                <span class="seller-row-trailing"><strong>{{ formatPricePhp(normalizeOrderAmount(order.total_amount)) }}</strong><small class="seller-status" :class="`seller-status--${orderFilterGroup(order.fulfillment_status)}`">{{ orderStatusLabel(order.fulfillment_status) }}</small></span>
+                <span class="seller-order-identity"><strong>#{{ orderReference(order.id) }}</strong><small>{{ order.buyer_display_name || $tx('Buyer') }} <span aria-hidden="true">·</span> {{ formatShortDate(order.created_at) }}</small></span>
+                <span class="seller-row-trailing"><strong>{{ formatPricePhp(normalizeOrderAmount(order.total_amount)) }}</strong><small class="seller-status" :class="`seller-status--${orderFilterGroup(order.fulfillment_status)}`">{{ orderStatusText(order.fulfillment_status) }}</small></span>
               </button>
-              <button v-if="pendingSellerOrders.length" type="button" class="seller-attention" @click="setSection('transactions')"><v-icon icon="mdi-clock-alert" size="17" aria-hidden="true" /><span>{{ pendingSellerOrders.length }} order{{ pendingSellerOrders.length === 1 ? '' : 's' }} awaiting your review</span><v-icon icon="mdi-arrow-right" size="17" aria-hidden="true" /></button>
+              <button v-if="pendingSellerOrders.length" type="button" class="seller-attention" @click="setSection('transactions')"><v-icon icon="mdi-clock-alert" size="17" aria-hidden="true" /><span>{{ $tx(pendingSellerOrders.length === 1 ? '{count} order awaiting your review' : '{count} orders awaiting your review', { count: pendingSellerOrders.length }) }}</span><v-icon icon="mdi-arrow-right" size="17" aria-hidden="true" /></button>
             </section>
             <div class="seller-inventory-column"><section class="workspace-side-card seller-dashboard-section seller-inventory" aria-labelledby="inventory-heading">
-              <div class="section-heading"><div><p class="seller-eyebrow">YOUR CATALOG</p><h2 id="inventory-heading">Inventory</h2></div><img src="/assets/siklo-seller-mascot.svg" alt="" class="seller-inventory-art" /></div>
+              <div class="section-heading"><div><p class="seller-eyebrow">{{ $tx('YOUR CATALOG') }}</p><h2 id="inventory-heading">{{ $tx('Inventory') }}</h2></div><img src="/assets/siklo-seller-mascot.svg" alt="" class="seller-inventory-art" /></div>
               <div class="inventory-overview">
-                <div><v-icon icon="mdi-check-circle" size="18" aria-hidden="true" /><span>Active</span><strong>{{ activeListingsCount }}</strong></div>
-                <div><v-icon icon="mdi-package-variant" size="18" aria-hidden="true" /><span>Inactive</span><strong>{{ sellerListings.length - activeListingsCount }}</strong></div>
+                <div><v-icon icon="mdi-check-circle" size="18" aria-hidden="true" /><span>{{ $tx('Active') }}</span><strong>{{ activeListingsCount }}</strong></div>
+                <div><v-icon icon="mdi-package-variant" size="18" aria-hidden="true" /><span>{{ $tx('Inactive') }}</span><strong>{{ sellerListings.length - activeListingsCount }}</strong></div>
               </div>
-              <button type="button" class="inventory-link" @click="setSection('listings')"><span>Manage listings</span><v-icon icon="mdi-arrow-right" size="18" aria-hidden="true" /></button>
+              <button type="button" class="inventory-link" @click="setSection('listings')"><span>{{ $tx('Manage listings') }}</span><v-icon icon="mdi-arrow-right" size="18" aria-hidden="true" /></button>
             </section>
-            <section class="workspace-side-card seller-quick-actions" aria-label="Quick actions"><p class="seller-eyebrow">QUICK ACTIONS</p><button type="button" @click="setSection('add')" :disabled="!canManageListings"><v-icon icon="mdi-plus-box" aria-hidden="true" />Add a material<v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" /></button><button type="button" @click="setSection('transactions')"><v-icon icon="mdi-receipt-text" aria-hidden="true" />Review orders<v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" /></button><router-link to="/chat"><v-icon icon="mdi-message-text" aria-hidden="true" />Open messages<v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" /></router-link></section></div>
+            <section class="workspace-side-card seller-quick-actions" :aria-label="$tx('Quick actions')"><p class="seller-eyebrow">{{ $tx('QUICK ACTIONS') }}</p><button type="button" @click="setSection('add')" :disabled="!canManageListings"><v-icon icon="mdi-plus-box" aria-hidden="true" />{{ $tx('Add a material') }}<v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" /></button><button type="button" @click="setSection('transactions')"><v-icon icon="mdi-receipt-text" aria-hidden="true" />{{ $tx('Review orders') }}<v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" /></button><router-link to="/chat"><v-icon icon="mdi-message-text" aria-hidden="true" />{{ $tx('Open messages') }}<v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" /></router-link></section></div>
           </div>
           <section class="workspace-side-card seller-dashboard-section" aria-labelledby="latest-goods-heading">
-            <div class="section-heading"><div><p class="seller-eyebrow">FROM YOUR CATALOG</p><h2 id="latest-goods-heading">Latest goods</h2></div><v-btn variant="text" color="primary" append-icon="mdi-arrow-right" @click="setSection('listings')">View listings</v-btn></div>
-            <p v-if="!recentListings.length" class="seller-empty">Your published goods will appear here.</p>
+            <div class="section-heading"><div><p class="seller-eyebrow">{{ $tx('FROM YOUR CATALOG') }}</p><h2 id="latest-goods-heading">{{ $tx('Latest goods') }}</h2></div><v-btn variant="text" color="primary" append-icon="mdi-arrow-right" @click="setSection('listings')">{{ $tx('View listings') }}</v-btn></div>
+            <p v-if="!recentListings.length" class="seller-empty">{{ $tx('Your published goods will appear here.') }}</p>
             <div v-else class="recent-goods">
-              <button v-for="listing in recentListings" :key="listing.id" type="button" class="recent-good" :aria-label="`Edit ${listing.title || 'listing'}`" @click="openListingPreview(listing)">
+              <button v-for="listing in recentListings" :key="listing.id" type="button" class="recent-good" :aria-label="$tx('Edit {name}', { name: listing.title || $tx('listing') })" @click="openListingPreview(listing)">
                 <div class="recent-good-photo">
-                  <v-img v-if="listing.image_url" :src="listing.image_url" :alt="listing.title || 'Material'" cover><template #error><v-icon icon="mdi-package-variant-closed" size="28" /></template></v-img>
+                  <v-img v-if="listing.image_url" :src="listing.image_url" :alt="listing.title || $tx('Material')" cover><template #error><v-icon icon="mdi-package-variant-closed" size="28" /></template></v-img>
                   <v-icon v-else icon="mdi-package-variant-closed" size="28" class="recent-good-placeholder" />
-                  <span v-if="isRepresentativeDemoImage(listing.image_url)" class="recent-good-disclosure">Representative demo photo</span>
+                  <span v-if="isRepresentativeDemoImage(listing.image_url)" class="recent-good-disclosure">{{ $tx('Representative demo photo') }}</span>
                 </div>
-                <div class="recent-good-details"><small>{{ listing.type || 'Material' }}</small><strong>{{ listing.title || 'Untitled listing' }}</strong><div class="recent-good-bottom"><span>{{ formatPricePhp(listing.price) }}<small v-if="listing.measurement_unit"> / {{ listing.measurement_unit }}</small></span><span class="seller-status" :class="(listing.status || 'active').toLowerCase() === 'active' ? 'seller-status--active' : 'seller-status--inactive'">{{ listing.status || 'active' }}</span></div></div>
+                <div class="recent-good-details"><small>{{ listing.type || $tx('Material') }}</small><strong>{{ listing.title || $tx('Untitled listing') }}</strong><div class="recent-good-bottom"><span>{{ formatPricePhp(listing.price) }}<small v-if="listing.measurement_unit"> / {{ listing.measurement_unit }}</small></span><span class="seller-status" :class="(listing.status || 'active').toLowerCase() === 'active' ? 'seller-status--active' : 'seller-status--inactive'">{{ listing.status || 'active' }}</span></div></div>
               </button>
             </div>
           </section>
@@ -424,9 +427,9 @@ onMounted(() => {
           <v-card class="workspace-side-card pa-4 pa-md-6" variant="outlined">
             <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
               <div>
-                <h2 class="text-h5 font-weight-bold mb-1">Buyer Messages</h2>
+                <h2 class="text-h5 font-weight-bold mb-1">{{ $tx('Buyer Messages') }}</h2>
                 <p class="text-body-2 text-medium-emphasis mb-0">
-                  Product inquiries and delivery coordination with Buyers.
+                  {{ $tx('Product inquiries and delivery coordination with Buyers.') }}
                 </p>
               </div>
               <v-btn
@@ -435,7 +438,7 @@ onMounted(() => {
                 prepend-icon="mdi-open-in-new"
                 to="/chat"
               >
-                Open messages
+                {{ $tx('Open messages') }}
               </v-btn>
             </div>
             <v-divider class="mb-4" />
@@ -447,28 +450,28 @@ onMounted(() => {
         <!-- SECTION 5: ORDERS / TRANSACTIONS -->
         <div v-else-if="activeSection === 'transactions'">
           <v-card class="workspace-side-card seller-orders-workspace" variant="outlined">
-            <div class="seller-order-ledger" aria-label="Order overview">
-              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'pending' }" @click="sellerOrderFilter = 'pending'"><span>Awaiting Seller acceptance</span><strong>{{ ordersLoaded && !ordersError ? sellerFilterCount('pending') : '-' }}</strong></button>
-              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'active' }" @click="sellerOrderFilter = 'active'"><span>Active fulfillment</span><strong>{{ ordersLoaded && !ordersError ? activeFulfillmentCount : '-' }}</strong></button>
-              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'awaiting' }" @click="sellerOrderFilter = 'awaiting'"><span>Awaiting Buyer confirmation</span><strong>{{ ordersLoaded && !ordersError ? sellerFilterCount('awaiting') : '-' }}</strong></button>
-              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'completed' }" @click="sellerOrderFilter = 'completed'"><span>Completed orders</span><strong>{{ ordersLoaded && !ordersError ? sellerFilterCount('completed') : '-' }}</strong></button>
+            <div class="seller-order-ledger" :aria-label="$tx('Order overview')">
+              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'pending' }" @click="sellerOrderFilter = 'pending'"><span>{{ $tx('Awaiting Seller acceptance') }}</span><strong>{{ ordersLoaded && !ordersError ? sellerFilterCount('pending') : '-' }}</strong></button>
+              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'active' }" @click="sellerOrderFilter = 'active'"><span>{{ $tx('Active fulfillment') }}</span><strong>{{ ordersLoaded && !ordersError ? activeFulfillmentCount : '-' }}</strong></button>
+              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'awaiting' }" @click="sellerOrderFilter = 'awaiting'"><span>{{ $tx('Awaiting Buyer confirmation') }}</span><strong>{{ ordersLoaded && !ordersError ? sellerFilterCount('awaiting') : '-' }}</strong></button>
+              <button type="button" :disabled="!ordersLoaded || !!ordersError" :class="{ selected: sellerOrderFilter === 'completed' }" @click="sellerOrderFilter = 'completed'"><span>{{ $tx('Completed orders') }}</span><strong>{{ ordersLoaded && !ordersError ? sellerFilterCount('completed') : '-' }}</strong></button>
             </div>
             <div class="seller-order-toolbar">
-              <v-text-field v-model="orderSearch" aria-label="Search orders" placeholder="Search reference, Buyer or product" prepend-inner-icon="mdi-magnify" variant="outlined" density="comfortable" hide-details class="seller-order-search" />
-              <v-select v-model="orderSort" :items="[{ title: 'Newest first', value: 'newest' }, { title: 'Oldest first', value: 'oldest' }]" item-title="title" item-value="value" aria-label="Sort orders" variant="outlined" density="comfortable" hide-details class="seller-order-sort" />
-              <div class="seller-order-filters" aria-label="Filter orders"><button v-for="option in sellerFilterOptions" :key="option.value" type="button" :class="{ selected: sellerOrderFilter === option.value }" :aria-pressed="sellerOrderFilter === option.value" :disabled="!!ordersError" @click="sellerOrderFilter = option.value">{{ option.label }}<span v-if="ordersLoaded && !ordersError">{{ sellerFilterCount(option.value) }}</span></button></div>
-              <p v-if="ordersLoaded && !ordersError" class="seller-order-count">Showing {{ filteredSellerOrders.length }} of {{ sellerOrders.length }} orders</p>
+              <v-text-field v-model="orderSearch" :aria-label="$tx('Search orders')" :placeholder="$tx('Search reference, Buyer or product')" prepend-inner-icon="mdi-magnify" variant="outlined" density="comfortable" hide-details class="seller-order-search" />
+              <v-select v-model="orderSort" :items="[{ title: 'Newest first', value: 'newest' }, { title: 'Oldest first', value: 'oldest' }]" :item-title="(o) => $tx(o.title)" item-value="value" :aria-label="$tx('Sort orders')" variant="outlined" density="comfortable" hide-details class="seller-order-sort" />
+              <div class="seller-order-filters" :aria-label="$tx('Filter orders')"><button v-for="option in sellerFilterOptions" :key="option.value" type="button" :class="{ selected: sellerOrderFilter === option.value }" :aria-pressed="sellerOrderFilter === option.value" :disabled="!!ordersError" @click="sellerOrderFilter = option.value">{{ $tx(option.label) }}<span v-if="ordersLoaded && !ordersError">{{ sellerFilterCount(option.value) }}</span></button></div>
+              <p v-if="ordersLoaded && !ordersError" class="seller-order-count">{{ $tx('Showing') }} {{ filteredSellerOrders.length }} {{ $tx('of') }} {{ sellerOrders.length }} {{ $tx('orders') }}</p>
             </div>
 
             <v-alert v-if="ordersError" type="error" variant="tonal" class="mx-4 mt-3">
-              {{ ordersError }}
+              {{ $tx(ordersError) }}
               <template #append>
-                <v-btn size="small" variant="text" color="error" :loading="ordersLoading" @click="loadSellerOrders">Retry</v-btn>
+                <v-btn size="small" variant="text" color="error" :loading="ordersLoading" @click="loadSellerOrders">{{ $tx('Retry') }}</v-btn>
               </template>
             </v-alert>
 
             <div v-if="ordersLoading && !ordersLoaded" class="d-flex align-center justify-center py-8 text-medium-emphasis">
-              <v-progress-circular indeterminate size="22" width="2" class="me-2" />Loading Seller orders…
+              <v-progress-circular indeterminate size="22" width="2" class="me-2" />{{ $tx('Loading Seller orders…') }}
             </div>
 
             <div
@@ -476,29 +479,29 @@ onMounted(() => {
               class="seller-orders-empty"
             >
               <v-icon icon="mdi-receipt-text" size="25" aria-hidden="true" />
-              <h2>No orders yet</h2><p>Buyer orders on your listings will appear here.</p>
+              <h2>{{ $tx('No orders yet') }}</h2><p>{{ $tx('Buyer orders on your listings will appear here.') }}</p>
             </div>
 
             <template v-else-if="ordersLoaded && !ordersError">
               <div v-if="sellerOrders.length">
-                <div class="seller-order-table-wrap"><table class="seller-order-table"><colgroup><col class="order-col-reference" /><col class="order-col-buyer" /><col class="order-col-goods" /><col class="order-col-fulfillment" /><col class="order-col-payment" /><col class="order-col-total" /><col class="order-col-status" /><col class="order-col-actions" /></colgroup><thead><tr><th scope="col">Order / date</th><th scope="col">Buyer</th><th scope="col">Purchased goods</th><th scope="col">Fulfillment</th><th scope="col">Payment</th><th scope="col" class="numeric">Order total</th><th scope="col">Order status</th><th scope="col">Actions</th></tr></thead><tbody>
+                <div class="seller-order-table-wrap"><table class="seller-order-table"><colgroup><col class="order-col-reference" /><col class="order-col-buyer" /><col class="order-col-goods" /><col class="order-col-fulfillment" /><col class="order-col-payment" /><col class="order-col-total" /><col class="order-col-status" /><col class="order-col-actions" /></colgroup><thead><tr><th scope="col">{{ $tx('Order / date') }}</th><th scope="col">{{ $tx('Buyer') }}</th><th scope="col">{{ $tx('Purchased goods') }}</th><th scope="col">{{ $tx('Fulfillment') }}</th><th scope="col">{{ $tx('Payment') }}</th><th scope="col" class="numeric">{{ $tx('Order total') }}</th><th scope="col">{{ $tx('Order status') }}</th><th scope="col">{{ $tx('Actions') }}</th></tr></thead><tbody>
                   <tr v-for="order in filteredSellerOrders" :key="order.id" :class="{ 'order-row-pending': orderFilterGroup(order.fulfillment_status) === 'pending' }">
-                    <td class="order-reference"><span class="mobile-label">Order / date</span><strong>#{{ orderReference(order.id) }}</strong><small>{{ formatShortDate(order.created_at) }}</small></td>
-                    <td><span class="mobile-label">Buyer</span><strong>{{ order.buyer_display_name || sellerOrderDetails[order.id]?.buyer_name || 'Buyer' }}</strong></td>
-                    <td class="order-goods"><span class="mobile-label">Purchased goods</span><span class="order-goods-line"><span class="seller-order-thumb"><v-img v-if="order.fulfillment_order_items[0]?.listings?.image_url" :src="order.fulfillment_order_items[0].listings.image_url" :alt="order.fulfillment_order_items[0].listings.title || 'Product'" cover width="40" height="40"><template #error><v-icon icon="mdi-package-variant-closed" size="20" /></template></v-img><v-icon v-else icon="mdi-package-variant-closed" size="20" /></span><span><strong>{{ order.fulfillment_order_items[0]?.listings?.title || (order.fulfillment_order_items[0] ? `Listing #${order.fulfillment_order_items[0].listing_id}` : 'Historical goods unavailable') }}</strong><small v-if="order.fulfillment_order_items.length > 1">+{{ order.fulfillment_order_items.length - 1 }} more {{ order.fulfillment_order_items.length === 2 ? 'item' : 'items' }}</small></span></span></td>
-                    <td><span class="mobile-label">Fulfillment</span>{{ fulfillmentMethodLabel(order) }}</td>
-                    <td><span class="mobile-label">Payment</span><span class="order-payment-state">{{ !order.is_legacy && !sellerOrderDetails[order.id] ? 'Payment unavailable' : paymentStatusLabel(sellerOrderDetails[order.id]?.payment?.status ?? (order.is_legacy ? 'not_recorded' : null)) }}</span></td>
-                    <td class="numeric"><span class="mobile-label">Order total</span><strong>{{ formatPricePhp(normalizeOrderAmount(order.total_amount)) }}</strong></td>
-                    <td><span class="mobile-label">Order status</span><span class="seller-order-status" :class="`seller-order-status--${orderStatusColor(order.fulfillment_status)}`">{{ orderStatusLabel(order.fulfillment_status) }}</span></td>
-                    <td class="order-row-action"><v-btn variant="text" color="primary" size="small" :aria-label="`View details for order ${orderReference(order.id)}`" @click="openOrder(order)">View details</v-btn></td>
+                    <td class="order-reference"><span class="mobile-label">{{ $tx('Order / date') }}</span><strong>#{{ orderReference(order.id) }}</strong><small>{{ formatShortDate(order.created_at) }}</small></td>
+                    <td><span class="mobile-label">{{ $tx('Buyer') }}</span><strong>{{ order.buyer_display_name || sellerOrderDetails[order.id]?.buyer_name || $tx('Buyer') }}</strong></td>
+                    <td class="order-goods"><span class="mobile-label">{{ $tx('Purchased goods') }}</span><span class="order-goods-line"><span class="seller-order-thumb"><v-img v-if="order.fulfillment_order_items[0]?.listings?.image_url" :src="order.fulfillment_order_items[0].listings.image_url" :alt="order.fulfillment_order_items[0].listings.title || $tx('Product')" cover width="40" height="40"><template #error><v-icon icon="mdi-package-variant-closed" size="20" /></template></v-img><v-icon v-else icon="mdi-package-variant-closed" size="20" /></span><span><strong>{{ order.fulfillment_order_items[0]?.listings?.title || (order.fulfillment_order_items[0] ? $tx('Listing #{id}', { id: order.fulfillment_order_items[0].listing_id }) : $tx('Historical goods unavailable')) }}</strong><small v-if="order.fulfillment_order_items.length > 1">+{{ order.fulfillment_order_items.length - 1 }} {{ $tx('more') }} {{ $tx(order.fulfillment_order_items.length === 2 ? 'item' : 'items') }}</small></span></span></td>
+                    <td><span class="mobile-label">{{ $tx('Fulfillment') }}</span>{{ $tx(fulfillmentMethodLabel(order)) }}</td>
+                    <td><span class="mobile-label">{{ $tx('Payment') }}</span><span class="order-payment-state">{{ !order.is_legacy && !sellerOrderDetails[order.id] ? $tx('Payment unavailable') : $tx(paymentStatusLabel(sellerOrderDetails[order.id]?.payment?.status ?? (order.is_legacy ? 'not_recorded' : null))) }}</span></td>
+                    <td class="numeric"><span class="mobile-label">{{ $tx('Order total') }}</span><strong>{{ formatPricePhp(normalizeOrderAmount(order.total_amount)) }}</strong></td>
+                    <td><span class="mobile-label">{{ $tx('Order status') }}</span><span class="seller-order-status" :class="`seller-order-status--${orderStatusColor(order.fulfillment_status)}`">{{ $tx(orderStatusLabel(order.fulfillment_status)) }}</span></td>
+                    <td class="order-row-action"><v-btn variant="text" color="primary" size="small" :aria-label="$tx('View details for order {reference}', { reference: orderReference(order.id) })" @click="openOrder(order)">{{ $tx('View details') }}</v-btn></td>
                   </tr>
                 </tbody></table></div>
-                <p v-if="!filteredSellerOrders.length" class="seller-orders-empty">No orders match this search or status filter.</p>
+                <p v-if="!filteredSellerOrders.length" class="seller-orders-empty">{{ $tx('No orders match this search or status filter.') }}</p>
               </div>
 
               <OrderActionReasonDialog
                 v-model="declineDialogOpen"
-                title="Decline order"
+                :title="$tx('Decline order')"
                 prompt="Tell the Buyer why you are declining this order. Any simulated payment will be refunded."
                 :loading="sellerActionLoading === 'decline'"
                 @confirm="confirmDecline"
@@ -506,33 +509,33 @@ onMounted(() => {
 
               <div v-if="sellerTransactions.length">
                 <v-divider v-if="sellerOrders.length" class="my-5" />
-                <h3 class="text-subtitle-1 font-weight-bold mb-3">Legacy transactions</h3>
+                <h3 class="text-subtitle-1 font-weight-bold mb-3">{{ $tx('Legacy transactions') }}</h3>
                 <v-table density="comfortable" class="seller-legacy-table">
                   <thead>
                     <tr>
-                      <th>Order ID</th>
-                      <th>Listing</th>
-                      <th>Historical price</th>
-                      <th>Date</th>
-                      <th>Status</th>
-                      <th class="text-right">Update Status</th>
+                      <th>{{ $tx('Order ID') }}</th>
+                      <th>{{ $tx('Listing') }}</th>
+                      <th>{{ $tx('Historical price') }}</th>
+                      <th>{{ $tx('Date') }}</th>
+                      <th>{{ $tx('Status') }}</th>
+                      <th class="text-right">{{ $tx('Update Status') }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-for="tx in sellerTransactions" :key="tx.id">
-                      <td class="font-weight-bold"><span class="mobile-label">Transaction</span>#{{ tx.id }}</td>
+                      <td class="font-weight-bold"><span class="mobile-label">{{ $tx('Transaction') }}</span>#{{ tx.id }}</td>
                       <td>
-                        <span class="mobile-label">Listing</span>
+                        <span class="mobile-label">{{ $tx('Listing') }}</span>
                         {{
                           (tx.listing_id &&
                             listingById.get(tx.listing_id)?.title) ||
                           `Listing #${tx.listing_id ?? "N/A"}`
                         }}
                       </td>
-                      <td><span class="mobile-label">Historical price</span>Not recorded</td>
-                      <td><span class="mobile-label">Date</span>{{ formatShortDate(tx.created_at) }}</td>
+                      <td><span class="mobile-label">{{ $tx('Historical price') }}</span>{{ $tx('Not recorded') }}</td>
+                      <td><span class="mobile-label">{{ $tx('Date') }}</span>{{ formatShortDate(tx.created_at) }}</td>
                       <td>
-                        <span class="mobile-label">Status</span>
+                        <span class="mobile-label">{{ $tx('Status') }}</span>
                         <v-chip
                           size="small"
                           :color="tx.status === 'completed' ? 'success' : tx.status === 'cancelled' ? 'error' : tx.status === 'confirmed' ? 'info' : 'warning'"
@@ -542,7 +545,7 @@ onMounted(() => {
                           {{ tx.status || "pending" }}
                         </v-chip>
                       </td>
-                      <td class="text-right"><span class="mobile-label">Action</span>
+                      <td class="text-right"><span class="mobile-label">{{ $tx('Action') }}</span>
                         <v-menu>
                           <template #activator="{ props }">
                             <v-btn
@@ -553,7 +556,7 @@ onMounted(() => {
                               :loading="updatingTxId === tx.id"
                               append-icon="mdi-chevron-down"
                             >
-                              Manage
+                              {{ $tx('Manage') }}
                             </v-btn>
                           </template>
                           <v-list density="compact">
@@ -565,7 +568,7 @@ onMounted(() => {
                                 'cancelled',
                               ]"
                               :key="statusOption"
-                              :title="`Mark as ${statusOption}`"
+                              :title="$tx('Mark as {status}', { status: $tx(statusOption) })"
                               @click="pendingLegacyStatus = { id: tx.id, status: statusOption }; legacyActionDialogOpen = true"
                             />
                           </v-list>
@@ -591,13 +594,13 @@ onMounted(() => {
           <SellerOrderDetailsDrawer v-if="selectedOrder" :order="selectedOrder" :pickup-localities="sellerPickupLocalities" :details="sellerOrderDetails[selectedOrder.id] ?? null" :action-loading="sellerActionOrderId === selectedOrder.id ? sellerActionLoading : null" @action="handleSellerOrderAction" @close="orderDrawerOpen = false" />
         </v-dialog>
         <v-dialog v-model="actionDialogOpen" max-width="420" :persistent="!!sellerActionLoading">
-          <v-card class="seller-action-dialog" variant="flat"><p class="seller-eyebrow">SIKLO / ORDER ACTION</p><h2>{{ pendingOrderAction?.action.label }}</h2><p>Update order #{{ pendingOrderAction ? orderReference(pendingOrderAction.order.id) : '' }}? This records the next fulfillment stage for the Buyer.</p>
-            <v-card-actions><v-btn variant="text" :disabled="!!sellerActionLoading" @click="actionDialogOpen = false; pendingOrderAction = null">Back</v-btn><v-btn color="primary" variant="flat" :loading="!!sellerActionLoading" @click="confirmSellerAction">Confirm {{ pendingOrderAction?.action.label }}</v-btn></v-card-actions>
+          <v-card class="seller-action-dialog" variant="flat"><p class="seller-eyebrow">{{ $tx('SIKLO / ORDER ACTION') }}</p><h2>{{ $tx(pendingOrderAction?.action.label) }}</h2><p>{{ $tx('Update order #') }}{{ pendingOrderAction ? orderReference(pendingOrderAction.order.id) : '' }}{{ $tx('? This records the next fulfillment stage for the Buyer.') }}</p>
+            <v-card-actions><v-btn variant="text" :disabled="!!sellerActionLoading" @click="actionDialogOpen = false; pendingOrderAction = null">{{ $tx('Back') }}</v-btn><v-btn color="primary" variant="flat" :loading="!!sellerActionLoading" @click="confirmSellerAction">{{ $tx('Confirm') }} {{ $tx(pendingOrderAction?.action.label) }}</v-btn></v-card-actions>
           </v-card>
         </v-dialog>
         <v-dialog v-model="legacyActionDialogOpen" max-width="420" :persistent="updatingTxId !== null">
-          <v-card class="seller-action-dialog" variant="flat"><p class="seller-eyebrow">SIKLO / LEGACY TRANSACTION</p><h2>Update transaction status</h2><p>Mark transaction #{{ pendingLegacyStatus?.id }} as {{ pendingLegacyStatus?.status }}? This uses the existing transaction workflow.</p>
-            <v-card-actions><v-btn variant="text" :disabled="updatingTxId !== null" @click="legacyActionDialogOpen = false; pendingLegacyStatus = null">Back</v-btn><v-btn :color="pendingLegacyStatus?.status === 'cancelled' ? 'error' : 'primary'" variant="flat" :loading="updatingTxId !== null" @click="confirmLegacyStatus">Confirm status</v-btn></v-card-actions>
+          <v-card class="seller-action-dialog" variant="flat"><p class="seller-eyebrow">{{ $tx('SIKLO / LEGACY TRANSACTION') }}</p><h2>{{ $tx('Update transaction status') }}</h2><p>{{ $tx('Mark transaction #') }}{{ pendingLegacyStatus?.id }} {{ $tx('as') }} {{ pendingLegacyStatus?.status }}{{ $tx('? This uses the existing transaction workflow.') }}</p>
+            <v-card-actions><v-btn variant="text" :disabled="updatingTxId !== null" @click="legacyActionDialogOpen = false; pendingLegacyStatus = null">{{ $tx('Back') }}</v-btn><v-btn :color="pendingLegacyStatus?.status === 'cancelled' ? 'error' : 'primary'" variant="flat" :loading="updatingTxId !== null" @click="confirmLegacyStatus">{{ $tx('Confirm status') }}</v-btn></v-card-actions>
           </v-card>
         </v-dialog>
       </v-container>

@@ -33,10 +33,10 @@ const confirm = () => {
 <template>
   <v-dialog v-model="open" max-width="440" :persistent="loading">
     <v-card class="reason-dialog" variant="flat">
-      <div class="reason-header"><p>SIKLO / ORDER ACTION</p><h2><v-icon icon="mdi-close-circle" size="20" color="error" />{{ title }}</h2></div>
+      <div class="reason-header"><p>{{ $tx('SIKLO / ORDER ACTION') }}</p><h2><v-icon icon="mdi-close-circle" size="20" color="error" />{{ $tx(title) }}</h2></div>
       <v-card-text class="pt-1">
         <p class="reason-prompt">{{ prompt }}</p>
-        <label class="reason-label" for="order-action-reason">Reason</label>
+        <label class="reason-label" for="order-action-reason">{{ $tx('Reason') }}</label>
         <v-textarea
           v-model="reason"
           id="order-action-reason"
@@ -45,15 +45,15 @@ const confirm = () => {
           rows="3"
           counter="300"
           maxlength="300"
-          hint="At least 5 characters. The reason is shown to the other party."
+          :hint="$tx('At least 5 characters. The reason is shown to the other party.')"
           persistent-hint
         />
       </v-card-text>
       <v-card-actions class="px-5 pb-5">
         <v-spacer />
-        <v-btn variant="text" :disabled="loading" @click="open = false">Back</v-btn>
+        <v-btn variant="text" :disabled="loading" @click="open = false">{{ $tx('Back') }}</v-btn>
         <v-btn color="error" variant="flat" :disabled="!valid || loading" :loading="loading" @click="confirm">
-          {{ confirmLabel || 'Confirm' }}
+          {{ confirmLabel || $tx('Confirm') }}
         </v-btn>
       </v-card-actions>
     </v-card>

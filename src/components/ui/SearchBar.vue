@@ -39,7 +39,7 @@ const onSubmit = () => {
     <input
       type="text"
       class="search__input"
-      aria-label="Search marketplace goods"
+      :aria-label="$tx('Search marketplace goods')"
       :placeholder="props.placeholder"
       :value="props.modelValue"
       :role="props.suggestionsId ? 'combobox' : undefined"
@@ -55,7 +55,7 @@ const onSubmit = () => {
     <button
       class="search__button"
       type="button"
-      aria-label="Search listings"
+      :aria-label="$tx('Search listings')"
       @click="onSubmit"
     >
       <v-icon class="search__icon" icon="mdi-magnify" size="20" />

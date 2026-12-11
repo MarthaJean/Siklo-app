@@ -10,7 +10,7 @@
   >
     <SearchBar
       :model-value="query"
-      placeholder="Search materials..."
+      :placeholder="t('marketplace.searchPlaceholder')"
       :suggestions-open="showSuggestions"
       suggestions-id="search-recommendations"
       :active-descendant="activeDescendant"
@@ -23,7 +23,7 @@
       id="search-recommendations"
       class="search-suggestions"
       role="listbox"
-      aria-label="Matching goods from recent listings"
+      :aria-label="$tx('Matching goods from recent listings')"
     >
       <div ref="listRef" class="suggestions-list">
         <div
@@ -43,14 +43,14 @@
             <v-icon v-else icon="mdi-leaf" size="19" aria-hidden="true" />
           </span>
           <span class="suggestion-copy">
-            <span class="suggestion-title">{{ item.title || "Untitled listing" }}</span>
-            <span class="suggestion-subtitle">{{ item.type || "Material listing" }}</span>
+            <span class="suggestion-title">{{ item.title || $tx('Untitled listing') }}</span>
+            <span class="suggestion-subtitle">{{ item.type || $tx('Material listing') }}</span>
           </span>
-          <span class="suggestion-price">{{ item.price == null ? "Price unavailable" : formatPricePhp(item.price) }}</span>
+          <span class="suggestion-price">{{ item.price == null ? $tx('Price unavailable') : formatPricePhp(item.price) }}</span>
         </div>
 
         <p v-if="filteredListings.length === 0" class="suggestion-empty">
-          No recent matches. Press Enter to search all goods.
+          {{ $tx('No recent matches. Press Enter to search all goods.') }}
         </p>
       </div>
     </div>
@@ -64,7 +64,10 @@ import { useListingsDataStore } from "@/stores/listingsData";
 import type { ListingType } from "@/stores/listingsData";
 import { formatPricePhp } from "@/pages/hometab/utils/helpers";
 import SearchBar from "@/components/ui/SearchBar.vue";
+import { useI18n } from "@/stores/locale";
 import { matchesMarketplaceQuery } from "@/pages/hometab/utils/matchesMarketplaceQuery";
+
+const { t } = useI18n();
 
 const props = withDefaults(defineProps<{ modelValue?: string; navigateOnSubmit?: boolean }>(), {
   modelValue: "",

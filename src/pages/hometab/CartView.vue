@@ -6,25 +6,25 @@
           <v-container class="cart-container">
             <header class="cart-heading">
               <div>
-                <p class="section-kicker">THE CIRCULAR MARKET / CHECKOUT</p>
-                <h1>Your cart</h1>
-                <p v-if="cartItems.length" class="heading-subtitle">{{ itemCount }} {{ itemCount === 1 ? "item" : "items" }} ready to review</p>
+                <p class="section-kicker">{{ $tx('THE CIRCULAR MARKET / CHECKOUT') }}</p>
+                <h1>{{ $tx('Your cart') }}</h1>
+                <p v-if="cartItems.length" class="heading-subtitle">{{ itemCount }} {{ itemCount === 1 ? "item" : "items" }} {{ $tx('ready to review') }}</p>
               </div>
-              <v-btn v-if="cartItems.length" variant="text" prepend-icon="mdi-arrow-left" class="continue-link" @click="router.push('/search')">Continue shopping</v-btn>
+              <v-btn v-if="cartItems.length" variant="text" prepend-icon="mdi-arrow-left" class="continue-link" @click="router.push('/search')">{{ $tx('Continue shopping') }}</v-btn>
             </header>
 
             <div v-if="!cartItems.length" class="empty-cart" role="status">
               <v-icon icon="mdi-basket-outline" size="42" aria-hidden="true" />
-              <h2>Your cart is empty</h2>
-              <p>Explore the marketplace and choose goods to begin an order.</p>
-              <v-btn color="primary" variant="flat" prepend-icon="mdi-storefront" @click="router.push('/search')">Continue shopping</v-btn>
+              <h2>{{ $tx('Your cart is empty') }}</h2>
+              <p>{{ $tx('Explore the marketplace and choose goods to begin an order.') }}</p>
+              <v-btn color="primary" variant="flat" prepend-icon="mdi-storefront" @click="router.push('/search')">{{ $tx('Continue shopping') }}</v-btn>
             </div>
 
             <div v-else class="checkout-layout">
               <div class="checkout-main">
                 <section class="cart-goods" aria-labelledby="cart-goods-heading">
                   <div class="section-heading">
-                    <h2 id="cart-goods-heading">Goods in your cart</h2>
+                    <h2 id="cart-goods-heading">{{ $tx('Goods in your cart') }}</h2>
                     <span>{{ cartItems.length }} {{ cartItems.length === 1 ? "product" : "products" }}</span>
                   </div>
                   <div class="cart-lines">
@@ -34,86 +34,86 @@
                         <v-icon v-else icon="mdi-leaf" size="28" aria-hidden="true" />
                       </div>
                       <div class="line-copy">
-                        <span v-if="isRepresentativeDemoImage(item.image_url)" class="line-demo-photo-label">Representative demo photo</span>
+                        <span v-if="isRepresentativeDemoImage(item.image_url)" class="line-demo-photo-label">{{ $tx('Representative demo photo') }}</span>
                         <span class="line-category">{{ item.tag }}</span>
                         <h3>{{ item.title }}</h3>
-                        <p v-if="sellerNameForItem(item)" class="line-seller">Seller: {{ sellerNameForItem(item) }}</p>
+                        <p v-if="sellerNameForItem(item)" class="line-seller">{{ $tx('Seller:') }} {{ sellerNameForItem(item) }}</p>
                         <p class="line-unit">{{ formatPricePhp(item.price) }}<span v-if="item.measurementUnit"> / {{ item.measurementUnit }}</span></p>
-                        <p v-if="item.availableStock != null" class="line-stock">{{ item.availableStock }} {{ item.availableStock === 1 ? (item.measurementUnit || 'unit') : (item.measurementUnit || 'unit') + 's' }} available</p>
-                        <p v-else class="line-stock">Availability being verified</p>
-                        <p v-if="itemEligibilityMessage(item)" class="line-warning">{{ itemEligibilityMessage(item) }}</p>
+                        <p v-if="item.availableStock != null" class="line-stock">{{ $tx('{stock} available', { stock: txQuantity(item.availableStock, item.measurementUnit) }) }}</p>
+                        <p v-else class="line-stock">{{ $tx('Availability being verified') }}</p>
+                        <p v-if="itemEligibilityMessage(item)" class="line-warning">{{ $tx(itemEligibilityMessage(item)) }}</p>
                       </div>
                       <div class="line-controls">
                         <div class="quantity-control" :aria-label="'Quantity for ' + item.title">
-                          <button type="button" :aria-label="'Decrease quantity of ' + item.title" :disabled="item.quantity <= 1" @click="decreaseQuantity(item.id, item.quantity)"><v-icon icon="mdi-minus" size="17" /></button>
+                          <button type="button" :aria-label="$tx('Decrease quantity of {name}', { name: item.title })" :disabled="item.quantity <= 1" @click="decreaseQuantity(item.id, item.quantity)"><v-icon icon="mdi-minus" size="17" /></button>
                           <span aria-live="polite">{{ item.quantity }}</span>
-                          <button type="button" :aria-label="'Increase quantity of ' + item.title" :disabled="item.availableStock != null && item.quantity >= item.availableStock" @click="increaseQuantity(item.id, item.quantity)"><v-icon icon="mdi-plus" size="17" /></button>
+                          <button type="button" :aria-label="$tx('Increase quantity of {name}', { name: item.title })" :disabled="item.availableStock != null && item.quantity >= item.availableStock" @click="increaseQuantity(item.id, item.quantity)"><v-icon icon="mdi-plus" size="17" /></button>
                         </div>
                         <strong class="line-total">{{ formatPricePhp(item.price * item.quantity) }}</strong>
-                        <button type="button" class="remove-line" :aria-label="'Remove ' + item.title + ' from cart'" @click="removeItem(item.id)"><v-icon icon="mdi-delete-outline" size="18" /></button>
+                        <button type="button" class="remove-line" :aria-label="$tx('Remove {name} from cart', { name: item.title })" @click="removeItem(item.id)"><v-icon icon="mdi-delete-outline" size="18" /></button>
                       </div>
                     </article>
                   </div>
                 </section>
 
-                <div v-if="eligibilityLoading" class="checkout-status" role="status"><v-progress-circular indeterminate size="17" width="2" />Checking product availability.</div>
+                <div v-if="eligibilityLoading" class="checkout-status" role="status"><v-progress-circular indeterminate size="17" width="2" />{{ $tx('Checking product availability.') }}</div>
                 <div v-else-if="unavailableCartItems.length" class="checkout-status checkout-status--warning">
-                  <strong>{{ unavailableCartItems.length }} {{ unavailableCartItems.length === 1 ? "product needs" : "products need" }} review.</strong>
-                  <span>See each product's availability above.</span>
-                  <v-checkbox v-if="eligibleCartItems.length" v-model="continueWithEligibleItems" label="Continue with eligible goods only" density="compact" hide-details />
-                  <small v-if="continueWithEligibleItems">Other goods remain in your cart.</small>
+                  <strong>{{ unavailableCartItems.length }} {{ unavailableCartItems.length === 1 ? $tx('product needs') : $tx('products need') }} {{ $tx('review.') }}</strong>
+                  <span>{{ $tx('See each product\'s availability above.') }}</span>
+                  <v-checkbox v-if="eligibleCartItems.length" v-model="continueWithEligibleItems" :label="$tx('Continue with eligible goods only')" density="compact" hide-details />
+                  <small v-if="continueWithEligibleItems">{{ $tx('Other goods remain in your cart.') }}</small>
                 </div>
 
                 <section class="checkout-panel address-panel" aria-labelledby="address-heading">
-                  <div class="section-heading"><h2 id="address-heading">Delivery address</h2><v-icon icon="mdi-map-marker" size="21" aria-hidden="true" /></div>
+                  <div class="section-heading"><h2 id="address-heading">{{ t("cart.deliveryAddress") }}</h2><v-icon icon="mdi-map-marker" size="21" aria-hidden="true" /></div>
                   <div class="address-intro">
-                    <p>{{ barangayCode ? 'Delivery point selected. Add a landmark if it helps the Seller find you.' : 'Choose your delivery location. You can also enter it manually.' }}</p>
-                    <v-btn variant="outlined" color="primary" prepend-icon="mdi-crosshairs-gps" :loading="locationStatus === 'locating' || locationStatus === 'resolving'" @click="useCurrentLocation">Use my current location</v-btn>
+                    <p>{{ barangayCode ? $tx('Delivery point selected. Add a landmark if it helps the Seller find you.') : $tx('Choose your delivery location. You can also enter it manually.') }}</p>
+                    <v-btn variant="outlined" color="primary" prepend-icon="mdi-crosshairs-gps" :loading="locationStatus === 'locating' || locationStatus === 'resolving'" @click="useCurrentLocation">{{ $tx('Use my current location') }}</v-btn>
                   </div>
-                  <p v-if="locationMessage" class="location-message" role="status">{{ barangayCode && locationStatus === 'ready' ? `Location detected in ${selectedCity?.name}, ${provinceName}. Your selected barangay is the delivery address.` : locationMessage }}</p>
-                  <p v-if="prefilledFromProfile" class="address-note">Pre-filled from your saved profile location. Changing this delivery address applies only to this order and will not modify your saved profile location.</p>
+                  <p v-if="locationMessage" class="location-message" role="status">{{ barangayCode && locationStatus === 'ready' ? $tx('Location detected in {city}, {province}. Your selected barangay is the delivery address.', { city: selectedCity?.name, province: provinceName }) : $tx(locationMessage) }}</p>
+                  <p v-if="prefilledFromProfile" class="address-note">{{ t("cart.prefilledNote") }}</p>
                   <div class="address-fields">
-                    <v-select v-model="provinceCode" label="Province" :items="provinceItems" variant="outlined" density="compact" hide-details :menu-props="{ maxHeight: 320 }">
+                    <v-select v-model="provinceCode" :label="$tx('Province')" :items="provinceItems" variant="outlined" density="compact" hide-details :menu-props="{ maxHeight: 320 }">
                       <template #item="{ props, item }"><v-list-item v-bind="props" :subtitle="item.raw?.regionShort" /></template>
                     </v-select>
-                    <v-select v-model="cityCode" label="City or municipality" :items="cityItems" :disabled="!provinceCode" variant="outlined" density="compact" hide-details :menu-props="{ maxHeight: 320 }">
+                    <v-select v-model="cityCode" :label="$tx('City or municipality')" :items="cityItems" :disabled="!provinceCode" variant="outlined" density="compact" hide-details :menu-props="{ maxHeight: 320 }">
                       <template #item="{ props, item }"><v-list-item v-bind="props" :subtitle="item.raw?.citySubtitle" /></template>
                     </v-select>
-                    <v-autocomplete v-model="barangayCode" label="Barangay" :items="barangayItems" :disabled="!cityCode" :loading="barangaysLoading" variant="outlined" density="compact" hide-details :menu-props="{ maxHeight: 320 }" no-data-text="No barangays found for this city" />
-                    <v-text-field v-model="landmark" label="Specific landmark (optional)" variant="outlined" density="compact" hide-details />
+                    <v-autocomplete v-model="barangayCode" :label="$tx('Barangay')" :items="barangayItems" :disabled="!cityCode" :loading="barangaysLoading" variant="outlined" density="compact" hide-details :menu-props="{ maxHeight: 320 }" :no-data-text="$tx('No barangays found for this city')" />
+                    <v-text-field v-model="landmark" :label="$tx('Specific landmark (optional)')" variant="outlined" density="compact" hide-details />
                   </div>
-                  <p v-if="selectedCity?.independent" class="address-note">{{ selectedCity.name }} is an independent city in {{ provinceName }}.</p>
+                  <p v-if="selectedCity?.independent" class="address-note">{{ selectedCity.name }} {{ $tx('is an independent city in') }} {{ provinceName }}.</p>
                 </section>
 
                 <div v-if="phase !== 'ready' && phase !== 'calculating' && phase !== 'unavailable_items' && phase !== 'no_eligible_items'" class="checkout-status" :class="{ 'checkout-status--warning': phase === 'failed' }" role="status">
-                  <span>{{ phaseMessage }}</span>
-                  <v-btn v-if="phase === 'failed'" size="small" variant="text" color="primary" @click="retryQuote">Retry quote</v-btn>
+                  <span>{{ $tx(phaseMessage) }}</span>
+                  <v-btn v-if="phase === 'failed'" size="small" variant="text" color="primary" @click="retryQuote">{{ $tx('Retry quote') }}</v-btn>
                 </div>
-                <div v-else-if="phase === 'calculating'" class="checkout-status" role="status"><v-progress-circular indeterminate size="17" width="2" />Calculating transportation options.</div>
-                <p v-if="quote?.routing_status === 'coordinates_required'" class="address-note">A road route could not be resolved for this address. Pickup remains available.</p>
+                <div v-else-if="phase === 'calculating'" class="checkout-status" role="status"><v-progress-circular indeterminate size="17" width="2" />{{ $tx('Calculating transportation options.') }}</div>
+                <p v-if="quote?.routing_status === 'coordinates_required'" class="address-note">{{ $tx('A road route could not be resolved for this address. Pickup remains available.') }}</p>
 
-                <section v-for="group in quote?.seller_groups || []" :key="group.seller_id" class="checkout-panel delivery-panel" aria-label="Transportation and delivery">
-                  <div class="section-heading"><h2>Transportation</h2><span>{{ sellerNames[group.seller_id] || 'Seller' }}</span></div>
-                  <p class="route-address"><v-icon icon="mdi-map-marker" size="17" aria-hidden="true" />{{ pickupFor(group.seller_id)?.label || 'Public pickup locality not shared' }} <span aria-hidden="true">→</span> {{ formatAddressLine(addressSelection) }}</p>
+                <section v-for="group in quote?.seller_groups || []" :key="group.seller_id" class="checkout-panel delivery-panel" :aria-label="$tx('Transportation and delivery')">
+                  <div class="section-heading"><h2>{{ $tx('Transportation') }}</h2><span>{{ sellerNames[group.seller_id] || $tx('Seller') }}</span></div>
+                  <p class="route-address"><v-icon icon="mdi-map-marker" size="17" aria-hidden="true" />{{ pickupFor(group.seller_id)?.label || $tx('Public pickup locality not shared') }} <span aria-hidden="true">→</span> {{ formatAddressLine(addressSelection) }}</p>
                   <div class="route-visual">
                     <DeliveryRouteMap :destination="{ latitude: resolvedPoint?.latitude ?? null, longitude: resolvedPoint?.longitude ?? null }" :pickup="pickupFor(group.seller_id)" :distance-km="group.distance_km" :preview="previewsBySeller[group.seller_id] ?? null" />
                     <div v-if="roadOption(group)" class="route-metrics">
-                      <div><span>Quoted road distance</span><strong>{{ Number(group.distance_km).toFixed(1) }} km</strong></div>
-                      <div v-if="roadDuration(group) != null"><span>Estimated drive</span><strong>{{ formatDuration(roadDuration(group)) }}</strong></div>
-                      <div v-if="roadVehicle(group)"><span>Delivery vehicle</span><strong>{{ vehicleLabel(roadVehicle(group)) }}</strong></div>
+                      <div><span>{{ $tx('Quoted road distance') }}</span><strong>{{ Number(group.distance_km).toFixed(1) }} km</strong></div>
+                      <div v-if="roadDuration(group) != null"><span>{{ $tx('Estimated drive') }}</span><strong>{{ formatDuration(roadDuration(group)) }}</strong></div>
+                      <div v-if="roadVehicle(group)"><span>{{ $tx('Delivery vehicle') }}</span><strong>{{ $tx(vehicleLabel(roadVehicle(group))) }}</strong></div>
                     </div>
-                    <p v-else class="route-unavailable">Road delivery is unavailable for this destination. Check the available pickup option.</p>
-                    <p class="route-privacy">Where available, the map uses a public pickup area. The quoted fee uses the private Seller dispatch route; the exact dispatch point is never shown.</p>
+                    <p v-else class="route-unavailable">{{ $tx('Road delivery is unavailable for this destination. Check the available pickup option.') }}</p>
+                    <p class="route-privacy">{{ $tx('Where available, the map uses a public pickup area. The quoted fee uses the private Seller dispatch route; the exact dispatch point is never shown.') }}</p>
                   </div>
-                  <h3 class="options-heading">Choose a delivery method</h3>
+                  <h3 class="options-heading">{{ t("cart.chooseDeliveryMethod") }}</h3>
                   <v-radio-group v-model="selections[group.seller_id]" density="compact" hide-details class="delivery-options">
                     <div v-for="option in group.options" :key="optionKey(option)" class="delivery-option" :class="{ 'delivery-option--selected': selections[group.seller_id] === optionKey(option) }" @click="selections[group.seller_id] = optionKey(option)">
                       <v-radio :value="optionKey(option)" color="primary" />
                       <span class="option-copy">
-                        <strong><v-icon :icon="optionIcon(option)" size="18" aria-hidden="true" />{{ optionLabel(option) }}</strong>
-                        <small v-if="option.vehicle_type">{{ vehicleLabel(option.vehicle_type) }}<template v-if="option.capacity_kg != null"> · up to {{ option.capacity_kg }} kg</template></small>
-                        <small v-if="option.simulation">Simulated estimate. No courier is booked.</small>
-                        <small v-if="option.method === 'buyer_pickup'">Arrange pickup with the Seller before visiting.</small>
+                        <strong><v-icon :icon="optionIcon(option)" size="18" aria-hidden="true" />{{ $tx(optionLabel(option)) }}</strong>
+                        <small v-if="option.vehicle_type">{{ $tx(vehicleLabel(option.vehicle_type)) }}<template v-if="option.capacity_kg != null"> {{ $tx('· up to') }} {{ option.capacity_kg }} kg</template></small>
+                        <small v-if="option.simulation">{{ $tx('Simulated estimate. No courier is booked.') }}</small>
+                        <small v-if="option.method === 'buyer_pickup'">{{ $tx('Arrange pickup with the Seller before visiting.') }}</small>
                       </span>
                       <strong class="option-fee">{{ formatPricePhp(option.fee) }}</strong>
                     </div>
@@ -121,39 +121,39 @@
                 </section>
 
                 <section class="checkout-panel payment-panel" aria-labelledby="payment-heading">
-                  <div class="section-heading"><h2 id="payment-heading">Payment method</h2><v-icon icon="mdi-wallet" size="21" aria-hidden="true" /></div>
+                  <div class="section-heading"><h2 id="payment-heading">{{ t("cart.paymentMethod") }}</h2><v-icon icon="mdi-wallet" size="21" aria-hidden="true" /></div>
                   <v-radio-group v-model="paymentMethod" density="compact" hide-details class="payment-options">
                     <div class="payment-option" :class="{ 'payment-option--selected': paymentMethod === 'ewallet' }" @click="paymentMethod = 'ewallet'">
                       <v-radio value="ewallet" color="primary" />
                       <v-icon icon="mdi-qrcode" size="23" aria-hidden="true" />
-                      <span><strong>E-Wallet · QR Payment</strong><small>Full simulated payment{{ totalAmount !== null ? ': ' + formatPricePhp(totalAmount) : ' after quotation' }}.</small></span>
+                      <span><strong>{{ t("cart.ewallet") }}</strong><small>{{ $tx('Full simulated payment') }}{{ totalAmount !== null ? ': ' + formatPricePhp(totalAmount) : ' after quotation' }}.</small></span>
                     </div>
                     <div class="payment-option" :class="{ 'payment-option--selected': paymentMethod === 'cod' }" @click="paymentMethod = 'cod'">
                       <v-radio value="cod" color="primary" />
                       <v-icon icon="mdi-cash" size="23" aria-hidden="true" />
-                      <span><strong>Cash on Delivery</strong><small>20% simulated down payment{{ totalAmount !== null ? ': ' + formatPricePhp(codSplit.deposit) : '' }}; {{ totalAmount !== null ? formatPricePhp(codSplit.balance) : 'remaining balance' }} on delivery or pickup.</small></span>
+                      <span><strong>{{ t("cart.cod") }}</strong><small>{{ $tx('20% simulated down payment') }}{{ totalAmount !== null ? ': ' + formatPricePhp(codSplit.deposit) : '' }}; {{ totalAmount !== null ? formatPricePhp(codSplit.balance) : $tx('remaining balance') }} {{ $tx('on delivery or pickup.') }}</small></span>
                     </div>
                   </v-radio-group>
-                  <p class="simulation-note">Payment is simulated. No real money is transferred.</p>
+                  <p class="simulation-note">{{ t("cart.paymentSimulatedNote") }}</p>
                 </section>
-                <div v-if="checkoutError" class="checkout-status checkout-status--warning" role="alert"><strong>Order was not placed.</strong><span>Check your selection and try again.</span><v-btn size="small" variant="text" color="primary" :loading="submitting" @click="confirmOrder">Retry</v-btn></div>
+                <div v-if="checkoutError" class="checkout-status checkout-status--warning" role="alert"><strong>{{ $tx('Order was not placed.') }}</strong><span>{{ $tx('Check your selection and try again.') }}</span><v-btn size="small" variant="text" color="primary" :loading="submitting" @click="confirmOrder">{{ $tx('Retry') }}</v-btn></div>
               </div>
 
               <aside class="order-summary" aria-labelledby="summary-heading">
                 <div class="summary-inner">
-                  <p class="section-kicker">YOUR PURCHASE</p>
-                  <h2 id="summary-heading">Order summary</h2>
-                  <div class="summary-row"><span>Goods subtotal</span><strong>{{ formatPricePhp(checkoutSubtotal) }}</strong></div>
-                  <div class="summary-row"><span>Transportation</span><strong>{{ deliveryTotal === null ? 'Awaiting quotation' : formatPricePhp(deliveryTotal) }}</strong></div>
-                  <div class="summary-row summary-total"><span>Order total</span><strong>{{ totalAmount === null ? 'Pending quotation' : formatPricePhp(totalAmount) }}</strong></div>
-                  <div class="summary-row"><span>Payment</span><strong>{{ paymentMethod === 'cod' ? 'Cash on Delivery' : 'E-Wallet · QR' }}</strong></div>
+                  <p class="section-kicker">{{ $tx('YOUR PURCHASE') }}</p>
+                  <h2 id="summary-heading">{{ t("cart.orderSummary") }}</h2>
+                  <div class="summary-row"><span>{{ t("cart.goodsSubtotal") }}</span><strong>{{ formatPricePhp(checkoutSubtotal) }}</strong></div>
+                  <div class="summary-row"><span>{{ t("cart.transportation") }}</span><strong>{{ deliveryTotal === null ? t('cart.awaitingQuotation') : formatPricePhp(deliveryTotal) }}</strong></div>
+                  <div class="summary-row summary-total"><span>{{ t("cart.orderTotal") }}</span><strong>{{ totalAmount === null ? t('cart.awaitingQuotation') : formatPricePhp(totalAmount) }}</strong></div>
+                  <div class="summary-row"><span>{{ t("orders.payment") }}</span><strong>{{ paymentMethod === 'cod' ? t('cart.cod') : t('cart.ewallet') }}</strong></div>
                   <template v-if="totalAmount !== null">
-                    <div class="summary-row summary-due"><span>Payable now</span><strong>{{ formatPricePhp(paymentMethod === 'cod' ? codSplit.deposit : totalAmount) }}</strong></div>
-                    <div v-if="paymentMethod === 'cod'" class="summary-row"><span>Balance on delivery / pickup</span><strong>{{ formatPricePhp(codSplit.balance) }}</strong></div>
+                    <div class="summary-row summary-due"><span>{{ t("cart.payableNow") }}</span><strong>{{ formatPricePhp(paymentMethod === 'cod' ? codSplit.deposit : totalAmount) }}</strong></div>
+                    <div v-if="paymentMethod === 'cod'" class="summary-row"><span>{{ $tx('Balance on delivery / pickup') }}</span><strong>{{ formatPricePhp(codSplit.balance) }}</strong></div>
                   </template>
-                  <v-btn color="primary" variant="flat" block prepend-icon="mdi-qrcode-scan" :loading="submitting" :disabled="!canSubmit" @click="confirmOrder">Proceed to Payment</v-btn>
-                  <p v-if="confirmHint" class="summary-hint" role="status">{{ confirmHint }}</p>
-                  <p class="summary-disclosure">Final amounts and eligibility are confirmed by the server.</p>
+                  <v-btn color="primary" variant="flat" class="text-white" block prepend-icon="mdi-qrcode-scan" :loading="submitting" :disabled="!canSubmit" @click="confirmOrder">{{ t("cart.proceedToPayment") }}</v-btn>
+                  <p v-if="confirmHint" class="summary-hint" role="status">{{ $tx(confirmHint) }}</p>
+                  <p class="summary-disclosure">{{ $tx('Final amounts and eligibility are confirmed by the server.') }}</p>
                 </div>
               </aside>
             </div>
@@ -164,6 +164,7 @@
     </template>
   </InnerLayoutWrapper>
 </template><script setup lang="ts">
+import { tx, txQuantity } from "@/stores/locale";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import InnerLayoutWrapper from "@/layouts/InnerLayoutWrapper.vue";
@@ -172,6 +173,8 @@ import { recommendations } from "@/pages/hometab/data/recommendationsData";
 import { useCartDataStore } from "@/stores/cartData";
 import type { CartItem } from "@/stores/cartData";
 import { useAuthUserStore } from "@/stores/authUser";
+import { useI18n } from "@/stores/locale";
+const { t } = useI18n();
 import { matchBarangayByName } from "@/utils/userLocation";
 import {
   isRepresentativeDemoImage,
@@ -455,7 +458,7 @@ const phaseMessage = computed(() => {
     case "address_required":
       return "Enter your province and city to see delivery options.";
     case "barangay_required":
-      return `Select your barangay in ${selectedCity.value?.name} to confirm the delivery point.`;
+      return tx("Select your barangay in {city} to confirm the delivery point.", { city: selectedCity.value?.name });
     case "resolving":
       return locationStatus.value === "locating" ? "Detecting your location…" : "Resolving your address…";
     case "failed":
@@ -628,8 +631,9 @@ const retryQuote = () => {
 
 const resolveDestinationPoint = async (): Promise<{ latitude: number; longitude: number } | null> => {
   const selection = addressSelection.value;
+  // The landmark is a note for the Seller; geocoding it can move the point to an
+  // unrelated place with the same name.
   const candidates = [
-    buildAddressQuery(selection),
     buildAddressQuery({ ...selection, landmark: "" }),
     [selection.cityName, selection.provinceName, "Philippines"].filter(Boolean).join(", "),
   ].filter((candidate, index, all) => candidate && all.indexOf(candidate) === index);
@@ -701,7 +705,7 @@ const applyLocation = async (position: GeolocationPosition) => {
   gpsPoint.value = { latitude, longitude };
   resolvedPoint.value = { latitude, longitude, source: "gps" };
   locationStatus.value = "ready";
-  locationMessage.value = `Detected: ${resolved.city.name}, ${resolved.provinceName}. Select your barangay to confirm the delivery point.`;
+  locationMessage.value = tx("Detected: {city}, {province}. Select your barangay to confirm the delivery point.", { city: resolved.city.name, province: resolved.provinceName });
   scheduleQuoteRefresh(true, 0);
 };
 

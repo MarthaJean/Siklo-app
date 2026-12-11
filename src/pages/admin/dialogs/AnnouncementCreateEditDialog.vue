@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tx } from "@/stores/locale";
 import { computed, reactive, shallowRef, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 import { supabase } from '@/lib/supabase'
@@ -29,7 +30,7 @@ const draft = reactive({ title: '', description: '', image_url: '' })
 const busy = computed(() => props.loading || uploading.value)
 const show = computed({ get: () => props.modelValue, set: value => emit('update:modelValue', value) })
 const image = computed(() => previewUrl.value || draft.image_url)
-const rules = { required: (value: string) => Boolean(value?.trim()) || 'This field is required' }
+const rules = { required: (value: string) => Boolean(value?.trim()) || tx('This field is required') }
 
 function clearLocalPreview() {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
@@ -119,17 +120,17 @@ async function save() {
 <template>
   <v-dialog v-model="show" persistent location="right" transition="slide-x-reverse-transition" :width="smAndDown ? '100%' : 800" :fullscreen="smAndDown" content-class="admin-dialog-content">
     <div class="admin-drawer admin-announcement-drawer">
-      <header class="admin-drawer-head"><div><p class="admin-eyebrow">SIKLO / ANNOUNCEMENTS</p><h2>{{ isEditing ? 'Edit announcement' : 'New announcement' }}</h2></div><v-btn icon="mdi-close" variant="text" aria-label="Close announcement form" :disabled="busy" @click="cancel" /></header>
+      <header class="admin-drawer-head"><div><p class="admin-eyebrow">{{ $tx('SIKLO / ANNOUNCEMENTS') }}</p><h2>{{ isEditing ? $tx('Edit announcement') : $tx('New announcement') }}</h2></div><v-btn icon="mdi-close" variant="text" :aria-label="$tx('Close announcement form')" :disabled="busy" @click="cancel" /></header>
       <div class="admin-drawer-body">
-        <div v-if="errorMessage" class="admin-feedback" role="alert">{{ errorMessage }}</div>
-        <div v-if="fileError" class="admin-feedback" role="alert">{{ fileError }}</div>
+        <div v-if="errorMessage" class="admin-feedback" role="alert">{{ $tx(errorMessage) }}</div>
+        <div v-if="fileError" class="admin-feedback" role="alert">{{ $tx(fileError) }}</div>
         <v-form ref="form" @submit.prevent="save">
-          <section class="admin-detail-section"><h3>Announcement information</h3><div class="admin-announcement-fields"><v-text-field v-model="draft.title" label="Title" variant="outlined" density="comfortable" :rules="[rules.required]" maxlength="150" counter /><v-textarea v-model="draft.description" label="Description" variant="outlined" density="comfortable" :rules="[rules.required]" rows="5" auto-grow /></div></section>
-          <section class="admin-detail-section"><h3>Announcement image</h3><p class="admin-form-help">Optional PNG, JPG, or GIF image, up to 5 MB.</p><div class="admin-image-picker" :class="{ 'admin-image-picker--dragging': isDragging }" @dragover.prevent="isDragging = true" @dragleave="isDragging = false" @drop="onDrop"><input ref="fileInput" type="file" accept="image/png,image/jpeg,image/gif" class="admin-file-input" aria-label="Choose announcement image" @change="onFileChange" /><div v-if="image" class="admin-image-preview"><img :src="image" alt="Announcement image preview" /><v-btn variant="text" color="error" :disabled="busy" @click="removeImage">Remove image</v-btn></div><div v-else class="admin-image-empty"><v-icon icon="mdi-image-plus" size="28" /><span>Choose an image or drop one here</span></div><v-btn variant="outlined" color="primary" :disabled="busy" @click="fileInput?.click()">{{ image ? 'Replace image' : 'Choose image' }}</v-btn></div></section>
-          <section class="admin-detail-section"><h3>Preview</h3><p class="admin-form-help">Unsaved preview · appears on the marketplace after publishing.</p><div class="admin-announcement-preview"><div class="admin-announcement-preview-image"><img v-if="image" :src="image" alt="" /><v-icon v-else icon="mdi-bullhorn" size="28" /></div><div><strong>{{ draft.title || 'Announcement title' }}</strong><p>{{ draft.description || 'Announcement description' }}</p></div></div></section>
+          <section class="admin-detail-section"><h3>{{ $tx('Announcement information') }}</h3><div class="admin-announcement-fields"><v-text-field v-model="draft.title" :label="$tx('Title')" variant="outlined" density="comfortable" :rules="[rules.required]" maxlength="150" counter /><v-textarea v-model="draft.description" :label="$tx('Description')" variant="outlined" density="comfortable" :rules="[rules.required]" rows="5" auto-grow /></div></section>
+          <section class="admin-detail-section"><h3>{{ $tx('Announcement image') }}</h3><p class="admin-form-help">{{ $tx('Optional PNG, JPG, or GIF image, up to 5 MB.') }}</p><div class="admin-image-picker" :class="{ 'admin-image-picker--dragging': isDragging }" @dragover.prevent="isDragging = true" @dragleave="isDragging = false" @drop="onDrop"><input ref="fileInput" type="file" accept="image/png,image/jpeg,image/gif" class="admin-file-input" :aria-label="$tx('Choose announcement image')" @change="onFileChange" /><div v-if="image" class="admin-image-preview"><img :src="image" :alt="$tx('Announcement image preview')" /><v-btn variant="text" color="error" :disabled="busy" @click="removeImage">{{ $tx('Remove image') }}</v-btn></div><div v-else class="admin-image-empty"><v-icon icon="mdi-image-plus" size="28" /><span>{{ $tx('Choose an image or drop one here') }}</span></div><v-btn variant="outlined" color="primary" :disabled="busy" @click="fileInput?.click()">{{ image ? $tx('Replace image') : $tx('Choose image') }}</v-btn></div></section>
+          <section class="admin-detail-section"><h3>{{ $tx('Preview') }}</h3><p class="admin-form-help">{{ $tx('Unsaved preview · appears on the marketplace after publishing.') }}</p><div class="admin-announcement-preview"><div class="admin-announcement-preview-image"><img v-if="image" :src="image" alt="" /><v-icon v-else icon="mdi-bullhorn" size="28" /></div><div><strong>{{ draft.title || $tx('Announcement title') }}</strong><p>{{ draft.description || $tx('Announcement description') }}</p></div></div></section>
         </v-form>
       </div>
-      <footer class="admin-drawer-foot"><v-btn variant="outlined" color="primary" :disabled="busy" @click="cancel">Cancel</v-btn><v-btn color="primary" variant="flat" :loading="busy" @click="save">{{ isEditing ? 'Save changes' : 'Publish announcement' }}</v-btn></footer>
+      <footer class="admin-drawer-foot"><v-btn variant="outlined" color="primary" :disabled="busy" @click="cancel">{{ $tx('Cancel') }}</v-btn><v-btn color="primary" variant="flat" :loading="busy" @click="save">{{ isEditing ? $tx('Save changes') : $tx('Publish announcement') }}</v-btn></footer>
     </div>
   </v-dialog>
 </template>

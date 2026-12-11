@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useToast } from "vue-toastification";
 import { useAuthUserStore } from "@/stores/authUser";
+import { useI18n } from "@/stores/locale";
 import LocationPicker from "@/components/location/LocationPicker.vue";
 import type { SavedAccountLocation } from "@/utils/userLocation";
 
@@ -16,6 +17,7 @@ const emit = defineEmits<{
 
 const toast = useToast();
 const authStore = useAuthUserStore();
+const { t } = useI18n();
 
 const draftLocation = ref<SavedAccountLocation | null>(null);
 const saving = ref(false);
@@ -78,17 +80,17 @@ const saveLocation = async () => {
     <v-card class="change-location-card">
       <div class="cl-header">
         <div>
-          <p class="cl-kicker">SIKLO / DISCOVERY LOCATION</p>
-          <h2>Update your location</h2>
+          <p class="cl-kicker">{{ $tx('SIKLO /') }} {{ t("location.myDiscoveryLocation").toUpperCase() }}</p>
+          <h2>{{ t("location.updateTitle") }}</h2>
           <p class="cl-subtitle">
-            Marketplace recommendations, distance labels, and route previews will refresh immediately.
+            {{ t("location.updateSubtitle") }}
           </p>
         </div>
         <v-btn
           icon="mdi-close"
           variant="text"
           size="small"
-          aria-label="Close location dialog"
+          :aria-label="$tx('Close location dialog')"
           @click="close"
         />
       </div>
@@ -110,16 +112,17 @@ const saveLocation = async () => {
       <v-divider />
 
       <div class="cl-footer">
-        <v-btn variant="text" :disabled="saving" @click="close">Cancel</v-btn>
+        <v-btn variant="text" :disabled="saving" @click="close">{{ t("common.cancel") }}</v-btn>
         <v-btn
           color="primary"
           variant="flat"
+          class="text-white"
           prepend-icon="mdi-content-save-outline"
           :loading="saving"
           :disabled="!draftLocation"
           @click="saveLocation"
         >
-          Save location
+          {{ t("location.saveLocation") }}
         </v-btn>
       </div>
     </v-card>

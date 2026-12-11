@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tx } from "@/stores/locale";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { formatPhpCentavos } from "@/services/sellerAnalyticsCore";
 
@@ -18,13 +19,13 @@ const message = computed(() => {
   if (props.state === "error") return "I couldn't load your sales data. Let's try again.";
   if (props.state === "empty") return "Every harvest starts somewhere. Your progress will appear here.";
   if (props.state === "growth" && props.growthPercent !== null) {
-    return `Goods sales increased by ${props.growthPercent}% compared with the previous period.`;
+    return tx("Goods sales increased by {percent}% compared with the previous period.", { percent: props.growthPercent });
   }
   if (props.growthPercent !== null && props.growthPercent < 0) {
-    return `Goods sales decreased by ${Math.abs(props.growthPercent)}% compared with the previous period.`;
+    return tx("Goods sales decreased by {percent}% compared with the previous period.", { percent: Math.abs(props.growthPercent) });
   }
   if (props.growthPercent === 0) return "Goods sales matched the previous period.";
-  return `${formatPhpCentavos(props.goodsSalesCents)} in completed goods sales across ${props.completedOrders} completed order${props.completedOrders === 1 ? "" : "s"}.`;
+  return tx(props.completedOrders === 1 ? "{amount} in completed goods sales across {count} completed order." : "{amount} in completed goods sales across {count} completed orders.", { amount: formatPhpCentavos(props.goodsSalesCents), count: props.completedOrders });
 });
 
 const reaction = ref<Reaction>(null);
@@ -156,7 +157,7 @@ onBeforeUnmount(() => {
         ref="mascotButton"
         class="mascot-art-button"
         type="button"
-        aria-label="Celebrate with the SIKLO carabao"
+        :aria-label="$tx('Celebrate with the SIKLO carabao')"
         @pointerenter="onMascotPointerEnter"
         @click="onMascotClick"
       >
@@ -204,16 +205,16 @@ onBeforeUnmount(() => {
       <span v-if="state === 'loading'" class="thought-dots"><i></i><i></i><i></i></span>
     </div>
     <div class="companion-copy">
-      <p class="analytics-kicker">FIELD REPORT / {{ rangeLabel }}</p>
-      <h2>{{ message }}</h2>
+      <p class="analytics-kicker">{{ $tx('FIELD REPORT /') }} {{ $tx(rangeLabel) }}</p>
+      <h2>{{ $tx(message) }}</h2>
       <p v-if="state !== 'loading' && state !== 'error'">
-        {{ formatPhpCentavos(goodsSalesCents) }} completed goods sales · {{ completedOrders }} eligible completed orders
+        {{ formatPhpCentavos(goodsSalesCents) }} {{ $tx('completed goods sales ·') }} {{ completedOrders }} {{ $tx('eligible completed orders') }}
       </p>
-      <p v-else-if="state === 'loading'">Checking your Seller orders and current catalog.</p>
-      <p v-else>Seller analytics remains private to your account.</p>
+      <p v-else-if="state === 'loading'">{{ $tx('Checking your Seller orders and current catalog.') }}</p>
+      <p v-else>{{ $tx('Seller analytics remains private to your account.') }}</p>
     </div>
     <v-btn v-if="state === 'error'" variant="outlined" prepend-icon="mdi-refresh" @click="emit('retry')">
-      Retry
+      {{ $tx('Retry') }}
     </v-btn>
   </section>
 </template>

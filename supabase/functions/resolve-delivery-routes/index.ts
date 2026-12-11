@@ -159,38 +159,85 @@ Deno.serve(async (request) => {
     geometry: unknown;
   }> = [];
   if (listingIds.length) {
-    const { data: localityRows } = await admin.from("listing_public_localities").select("listing_id, pickup_locality, pickup_province").in("listing_id", listingIds).eq("publicly_confirmed", true);
-    const localityBySeller = new Map<string, { locality: string; province: string }>();
+    // Support both legacy locality-only columns and extended detailed public pickup coordinates.
+    let localityRows: Array<{
+      listing_id: number;
+      pickup_locality: string;
+      pickup_province: string;
+      pickup_barangay?: string | null;
+      pickup_latitude?: number | null;
+      pickup_longitude?: number | null;
+    }> = [];
+    const extendedQuery = await admin
+      .from("listing_public_localities")
+      .select("listing_id, pickup_locality, pickup_province, pickup_barangay, pickup_latitude, pickup_longitude")
+      .in("listing_id", listingIds)
+      .eq("publicly_confirmed", true);
+    if (!extendedQuery.error && extendedQuery.data) {
+      localityRows = extendedQuery.data;
+    } else {
+      const legacyQuery = await admin
+        .from("listing_public_localities")
+        .select("listing_id, pickup_locality, pickup_province")
+        .in("listing_id", listingIds)
+        .eq("publicly_confirmed", true);
+      localityRows = legacyQuery.data ?? [];
+    }
+
+    type ResolvedPublicOrigin = {
+      locality: string;
+      province: string;
+      barangay?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
+    };
+    const localityBySeller = new Map<string, ResolvedPublicOrigin>();
     const requestedListingId = typeof body.listingId === "number" && Number.isInteger(body.listingId) ? body.listingId : null;
     // Prioritize the explicitly requested listing's pickup locality when provided.
     if (requestedListingId !== null) {
-      const matchedRow = (localityRows ?? []).find((row) => row.listing_id === requestedListingId);
+      const matchedRow = localityRows.find((row) => row.listing_id === requestedListingId);
       const matchedSeller = matchedRow ? sellerByListing.get(matchedRow.listing_id) : undefined;
       if (matchedRow && matchedSeller) {
-        localityBySeller.set(matchedSeller, { locality: matchedRow.pickup_locality, province: matchedRow.pickup_province });
+        localityBySeller.set(matchedSeller, {
+          locality: matchedRow.pickup_locality,
+          province: matchedRow.pickup_province,
+          barangay: matchedRow.pickup_barangay ?? null,
+          latitude: matchedRow.pickup_latitude ?? null,
+          longitude: matchedRow.pickup_longitude ?? null,
+        });
       }
     }
-    for (const row of localityRows ?? []) {
+    for (const row of localityRows) {
       const sellerId = sellerByListing.get(row.listing_id);
       if (sellerId && !localityBySeller.has(sellerId)) {
-        localityBySeller.set(sellerId, { locality: row.pickup_locality, province: row.pickup_province });
+        localityBySeller.set(sellerId, {
+          locality: row.pickup_locality,
+          province: row.pickup_province,
+          barangay: row.pickup_barangay ?? null,
+          latitude: row.pickup_latitude ?? null,
+          longitude: row.pickup_longitude ?? null,
+        });
       }
     }
     const previewCache = new Map<string, { distanceKm: number; durationMinutes: number; geometry: unknown } | null>();
     for (const sellerId of eligibleIds) {
       const locality = localityBySeller.get(sellerId);
       if (!locality) continue;
-      const origin = localityCoordinates(locality.locality, locality.province);
+      const origin =
+        isCoordinate(locality.latitude, -90, 90) && isCoordinate(locality.longitude, -180, 180)
+          ? { latitude: locality.latitude, longitude: locality.longitude }
+          : localityCoordinates(locality.locality, locality.province);
       if (!origin) continue;
-      const cacheKey = `${locality.locality}|${locality.province}`;
+      const cacheKey = `${origin.latitude.toFixed(4)}|${origin.longitude.toFixed(4)}`;
       if (!previewCache.has(cacheKey)) {
         previewCache.set(cacheKey, await directions(orsKey, origin, body.destination));
       }
       const route = previewCache.get(cacheKey);
       if (!route) continue;
+      const labelParts = [locality.barangay?.trim(), locality.locality, locality.province].filter(Boolean);
       previews.push({
         seller_id: sellerId,
-        origin_label: `${locality.locality}, ${locality.province}`,
+        origin_label: labelParts.join(", "),
         origin_latitude: origin.latitude,
         origin_longitude: origin.longitude,
         distance_km: route.distanceKm,

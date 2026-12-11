@@ -67,21 +67,21 @@ async function setPassword() {
   <main class="recovery-page">
     <section class="recovery-card">
       <img src="/assets/siklo-wordmark.png" alt="SIKLO" width="100" height="46" />
-      <p class="recovery-eyebrow">SIKLO / ACCOUNT ACCESS</p>
-      <h1>{{ hasSession ? 'Set your password' : 'Recover your account' }}</h1>
-      <p>{{ hasSession ? 'Choose a private password for your account.' : 'Enter your account email to receive a secure setup link.' }}</p>
-      <p v-if="error" class="recovery-error" role="alert">{{ error }}</p>
+      <p class="recovery-eyebrow">{{ $tx('SIKLO / ACCOUNT ACCESS') }}</p>
+      <h1>{{ hasSession ? $tx('Set your password') : $tx('Recover your account') }}</h1>
+      <p>{{ hasSession ? $tx('Choose a private password for your account.') : $tx('Enter your account email to receive a secure setup link.') }}</p>
+      <p v-if="error" class="recovery-error" role="alert">{{ $tx(error) }}</p>
       <p v-if="notice" class="recovery-notice" role="status">{{ notice }}</p>
       <form v-if="hasSession" @submit.prevent="setPassword">
-        <label for="recovery-password">New password</label><input id="recovery-password" v-model="password" type="password" autocomplete="new-password" required minlength="8" />
-        <label for="recovery-confirm">Confirm password</label><input id="recovery-confirm" v-model="confirmation" type="password" autocomplete="new-password" required />
-        <button type="submit" :disabled="busy">{{ busy ? 'Saving…' : 'Set password' }}</button>
+        <label for="recovery-password">{{ $tx('New password') }}</label><input id="recovery-password" v-model="password" type="password" autocomplete="new-password" required minlength="8" />
+        <label for="recovery-confirm">{{ $tx('Confirm password') }}</label><input id="recovery-confirm" v-model="confirmation" type="password" autocomplete="new-password" required />
+        <button type="submit" :disabled="busy">{{ busy ? $tx('Saving…') : $tx('Set password') }}</button>
       </form>
       <form v-else @submit.prevent="requestRecovery">
-        <label for="recovery-email">Email address</label><input id="recovery-email" v-model="email" type="email" autocomplete="email" required />
-        <button type="submit" :disabled="busy">{{ busy ? 'Sending…' : 'Send setup link' }}</button>
+        <label for="recovery-email">{{ $tx('Email address') }}</label><input id="recovery-email" v-model="email" type="email" autocomplete="email" required />
+        <button type="submit" :disabled="busy">{{ busy ? $tx('Sending…') : $tx('Send setup link') }}</button>
       </form>
-      <router-link to="/auth">Back to sign in</router-link>
+      <router-link to="/auth">{{ $tx('Back to sign in') }}</router-link>
     </section>
   </main>
 </template>

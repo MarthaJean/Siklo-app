@@ -8,9 +8,9 @@ import SettingsWidget from './components/SettingsWidget.vue'
     <template #content>
       <v-container class="settings-view">
         <header class="settings-page-heading">
-          <p class="settings-page-kicker">SIKLO / ACCOUNT</p>
-          <h1>Account settings</h1>
-          <p>Manage your personal information and security settings.</p>
+          <p class="settings-page-kicker">{{ $tx('SIKLO / ACCOUNT') }}</p>
+          <h1>{{ $tx('Account settings') }}</h1>
+          <p>{{ $tx('Manage your personal information and security settings.') }}</p>
         </header>
         <SettingsWidget />
       </v-container>

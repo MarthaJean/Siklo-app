@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
+import { useI18n } from "@/stores/locale";
 import {
   generateListingSuggestions,
   type AiListingInputMode,
@@ -26,6 +27,7 @@ const emit = defineEmits<{
 }>();
 
 const shortDescription = ref("");
+const { t } = useI18n();
 const isGenerating = ref(false);
 const errorMessage = ref("");
 const appliedMessage = ref("");
@@ -190,11 +192,11 @@ onUnmounted(() => {
       <div class="ai-heading-group">
         <div class="ai-title-row">
           <v-icon icon="mdi-creation" size="20" color="primary" aria-hidden="true" />
-          <h2 id="ai-listing-heading">AI-Assisted Listing</h2>
-          <span class="ai-optional-badge">Optional</span>
+          <h2 id="ai-listing-heading">{{ t("seller.aiTitle") }}</h2>
+          <span class="ai-optional-badge">{{ t("common.optional") }}</span>
         </div>
         <p class="ai-subtitle">
-          Upload a photo or describe your agricultural biowaste to receive suggested listing details.
+          {{ t("seller.aiSubtitle") }}
         </p>
       </div>
 
@@ -206,7 +208,7 @@ onUnmounted(() => {
         prepend-icon="mdi-creation"
         @click="reopenAssistant"
       >
-        Use AI Assistant
+        {{ t("seller.aiUseAssistant") }}
       </v-btn>
     </div>
 
@@ -218,24 +220,24 @@ onUnmounted(() => {
             type="file"
             accept="image/png,image/jpeg,image/webp"
             class="sr-only"
-            aria-label="Upload biowaste photo for AI analysis"
+            :aria-label="$tx('Upload biowaste photo for AI analysis')"
             @change="onFilePicked"
           />
           <div class="ai-photo-thumb">
             <img
               v-if="imagePreviewUrl"
               :src="imagePreviewUrl"
-              alt="Selected biowaste photo for AI analysis"
+              :alt="$tx('Selected biowaste photo for AI analysis')"
             />
             <v-icon v-else icon="mdi-camera-outline" size="24" aria-hidden="true" />
           </div>
           <div class="ai-photo-copy">
-            <strong>{{ hasPhoto ? "Product photo attached" : "Photo input (optional)" }}</strong>
+            <strong>{{ hasPhoto ? t("seller.aiPhotoAttached") : t("seller.aiPhotoOptional") }}</strong>
             <span>
               {{
                 hasPhoto
-                  ? "Using the photo selected for your listing — no need to upload twice."
-                  : "Upload a photo here or in Product photography on the side."
+                  ? t("seller.aiPhotoNoDouble")
+                  : t("seller.aiPhotoHint")
               }}
             </span>
           </div>
@@ -248,18 +250,18 @@ onUnmounted(() => {
             prepend-icon="mdi-upload"
             @click="openPhotoPicker"
           >
-            {{ hasPhoto ? "Change photo" : "Upload photo" }}
+            {{ hasPhoto ? t("seller.aiChangePhoto") : t("seller.aiUploadPhoto") }}
           </v-btn>
         </div>
 
         <div class="ai-description-input">
           <label class="ai-field-label" for="ai-short-description">
-            Short description (optional if a photo is attached)
+            {{ t("seller.aiShortDescLabel") }}
           </label>
           <v-textarea
             id="ai-short-description"
             v-model="shortDescription"
-            placeholder="e.g. Rice husks left over from harvesting, dry and stored in sacks."
+            :placeholder="t('seller.aiShortDescPlaceholder')"
             variant="outlined"
             density="comfortable"
             rows="2"
@@ -267,7 +269,7 @@ onUnmounted(() => {
             :maxlength="MAX_DESCRIPTION_INPUT_LENGTH"
             :disabled="disabled || isGenerating"
             hide-details="auto"
-            hint="Supports English, Filipino, or Cebuano. Final suggestions are generated in clear English."
+            :hint="t('seller.aiShortDescHint')"
             persistent-hint
           />
         </div>
@@ -284,7 +286,7 @@ onUnmounted(() => {
           :disabled="!canGenerate"
           @click="runGeneration"
         >
-          {{ isGenerating ? "Analyzing biowaste…" : "Generate Suggestions" }}
+          {{ isGenerating ? t("seller.aiGenerating") : t("seller.aiGenerate") }}
         </v-btn>
         <v-btn
           type="button"
@@ -293,7 +295,7 @@ onUnmounted(() => {
           :disabled="isGenerating"
           @click="continueManually"
         >
-          Continue Manually
+          {{ t("seller.aiContinueManually") }}
         </v-btn>
       </div>
 
@@ -305,7 +307,7 @@ onUnmounted(() => {
         class="mt-3"
         role="alert"
       >
-        {{ errorMessage }}
+        {{ $tx(errorMessage) }}
       </v-alert>
 
       <v-alert
@@ -316,7 +318,7 @@ onUnmounted(() => {
         class="mt-3"
         role="status"
       >
-        {{ appliedMessage }}
+        {{ $tx(appliedMessage) }}
       </v-alert>
 
       <div
@@ -325,7 +327,7 @@ onUnmounted(() => {
         role="status"
       >
         <v-alert type="warning" variant="tonal" density="compact" icon="mdi-alert-circle-outline">
-          <strong>Material not recognized as agricultural biowaste</strong>
+          <strong>{{ t("seller.aiNotBiowaste") }}</strong>
           <p class="mb-0 mt-1">
             {{ suggestion.nonBiowasteReason }}
           </p>
@@ -339,46 +341,46 @@ onUnmounted(() => {
       >
         <div class="ai-review-header">
           <div>
-            <p class="ai-review-kicker">REVIEW SUGGESTIONS</p>
-            <h3 id="ai-review-heading">{{ inputModeLabel }}</h3>
+            <p class="ai-review-kicker">{{ t("seller.aiReviewKicker") }}</p>
+            <h3 id="ai-review-heading">{{ $tx(inputModeLabel) }}</h3>
           </div>
-          <span class="ai-draft-pill">AI Draft · Unconfirmed</span>
+          <span class="ai-draft-pill">{{ t("seller.aiDraftBadge") }}</span>
         </div>
 
         <p class="ai-disclaimer" role="note">
           <v-icon icon="mdi-information-outline" size="15" aria-hidden="true" />
-          AI-generated suggestions may be inaccurate. Review and confirm all details before publishing.
+          {{ t("seller.aiDisclaimer") }}
         </p>
 
         <dl class="ai-suggestion-grid">
           <div class="ai-field-card">
-            <dt>Suggested title</dt>
-            <dd>{{ suggestion.title || "Needs Seller input" }}</dd>
+            <dt>{{ $tx('Suggested title') }}</dt>
+            <dd>{{ suggestion.title || $tx('Needs Seller input') }}</dd>
           </div>
           <div class="ai-field-card">
-            <dt>Supported category</dt>
-            <dd>{{ suggestion.category || "Uncertain — select manually below" }}</dd>
+            <dt>{{ $tx('Supported category') }}</dt>
+            <dd>{{ suggestion.category || $tx('Uncertain — select manually below') }}</dd>
           </div>
           <div v-if="suggestion.productType" class="ai-field-card">
-            <dt>Detected material type</dt>
+            <dt>{{ $tx('Detected material type') }}</dt>
             <dd>{{ suggestion.productType }}</dd>
           </div>
           <div class="ai-field-card">
-            <dt>Observable condition (unverified)</dt>
-            <dd>{{ suggestion.quality || "Condition requires Seller confirmation" }}</dd>
+            <dt>{{ $tx('Observable condition (unverified)') }}</dt>
+            <dd>{{ suggestion.quality || $tx('Condition requires Seller confirmation') }}</dd>
           </div>
           <div v-if="suggestion.suggestedUnit" class="ai-field-card">
-            <dt>Suggested unit</dt>
+            <dt>{{ $tx('Suggested unit') }}</dt>
             <dd class="text-capitalize">{{ suggestion.suggestedUnit }}</dd>
           </div>
           <div class="ai-field-card ai-field-card--wide">
-            <dt>Suggested description</dt>
-            <dd>{{ suggestion.description || "Needs Seller input" }}</dd>
+            <dt>{{ $tx('Suggested description') }}</dt>
+            <dd>{{ suggestion.description || $tx('Needs Seller input') }}</dd>
           </div>
         </dl>
 
         <div v-if="suggestion.observations.length" class="ai-chip-row">
-          <span class="ai-chip-label">Observed cues:</span>
+          <span class="ai-chip-label">{{ $tx('Observed cues:') }}</span>
           <span
             v-for="item in suggestion.observations"
             :key="item"
@@ -389,7 +391,7 @@ onUnmounted(() => {
         </div>
 
         <div v-if="suggestion.suggestedUses.length" class="ai-chip-row">
-          <span class="ai-chip-label">Possible reuse:</span>
+          <span class="ai-chip-label">{{ $tx('Possible reuse:') }}</span>
           <span
             v-for="use in suggestion.suggestedUses"
             :key="use"
@@ -400,7 +402,7 @@ onUnmounted(() => {
         </div>
 
         <p class="ai-seller-responsibility">
-          Seller still confirms actual selling price, available stock, shipment weight, pickup locality, and final condition.
+          {{ t("seller.aiSellerResponsibility") }}
         </p>
 
         <div v-if="conflictingFields.length" class="ai-overwrite-check">
@@ -409,7 +411,7 @@ onUnmounted(() => {
             color="primary"
             density="compact"
             hide-details
-            :label="`Replace existing text already entered in: ${conflictingFields.join(', ')}`"
+            :label="$tx('Replace existing text already entered in: {fields}', { fields: conflictingFields.map((field) => $tx(field)).join(', ') })"
           />
         </div>
 
@@ -422,7 +424,7 @@ onUnmounted(() => {
             prepend-icon="mdi-check-circle-outline"
             @click="applySuggestions"
           >
-            Apply Suggestions
+            {{ t("seller.aiApply") }}
           </v-btn>
           <v-btn
             type="button"
@@ -432,14 +434,14 @@ onUnmounted(() => {
             :loading="isGenerating"
             @click="runGeneration"
           >
-            Regenerate
+            {{ t("seller.aiRegenerate") }}
           </v-btn>
           <v-btn
             type="button"
             variant="text"
             @click="continueManually"
           >
-            Dismiss
+            {{ t("seller.aiDismiss") }}
           </v-btn>
         </div>
       </div>

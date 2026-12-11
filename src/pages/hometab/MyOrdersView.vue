@@ -12,11 +12,15 @@ import type { FulfillmentOrder, OrderFilterGroup, PublicPickupLocalities } from 
 import { buyerOrderAction, fetchOrderDetails } from "@/services/paymentService";
 import type { BuyerOrderAction, OrderActionDescriptor, OrderDetails } from "@/services/paymentService";
 import { useAuthUserStore } from "@/stores/authUser";
+import { useProductRatingsStore } from "@/stores/productRatings";
+import { useI18n } from "@/stores/locale";
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const authStore = useAuthUserStore();
+const ratingsStore = useProductRatingsStore();
+const { t } = useI18n();
 const { userData } = storeToRefs(authStore);
 
 const orders = ref<FulfillmentOrder[]>([]);
@@ -37,11 +41,13 @@ const pendingReceiptOrder = ref<FulfillmentOrder | null>(null);
 let loadToken = 0;
 let deepLinkPending = false;
 
-const filterOptions: Array<{ value: "all" | OrderFilterGroup; label: string }> = [
-  { value: "all", label: "All" }, { value: "pending", label: "Pending" },
-  { value: "active", label: "Active" }, { value: "completed", label: "Completed" },
-  { value: "closed", label: "Cancelled / Declined" },
-];
+const filterOptions = computed<Array<{ value: "all" | OrderFilterGroup; label: string }>>(() => [
+  { value: "all", label: t("orders.filterAll") },
+  { value: "pending", label: t("orders.filterPending") },
+  { value: "active", label: t("orders.filterActive") },
+  { value: "completed", label: t("orders.filterCompleted") },
+  { value: "closed", label: t("orders.filterClosed") },
+]);
 const filterCount = (value: "all" | OrderFilterGroup) => value === "all"
   ? orders.value.length
   : orders.value.filter((order) => orderFilterGroup(order.fulfillment_status) === value).length;
@@ -90,6 +96,7 @@ const loadOrders = async () => {
     const [localities, details] = await Promise.allSettled([
       fetchListingPickupLocalities(orderListingIds(loaded)),
       fetchOrderDetails(loaded.map((order) => order.id)),
+      ratingsStore.loadBuyerOwnRatings(buyerId.value),
     ]);
     if (token !== loadToken) return;
     pickupLocalities.value = localities.status === "fulfilled" ? localities.value : {};
@@ -147,32 +154,32 @@ watch(() => route.query.order, () => { deepLinkPending = true; applyDeepLink(); 
     <template #content>
       <v-container class="orders-view">
         <header class="orders-header">
-          <div><p class="section-kicker">THE CIRCULAR MARKET / PURCHASES</p><h1>Your orders</h1><p>Follow your purchases and coordinate with Sellers in one place.</p></div>
-          <div class="header-actions"><span aria-live="polite">{{ orders.length }} {{ orders.length === 1 ? 'order' : 'orders' }}</span><v-btn variant="outlined" color="primary" prepend-icon="mdi-refresh" :loading="loading" @click="loadOrders">Refresh</v-btn></div>
+          <div><p class="section-kicker">{{ t("marketplace.kicker") }}</p><h1>{{ t("orders.title") }}</h1><p>{{ t("orders.subtitle") }}</p></div>
+          <div class="header-actions"><span aria-live="polite">{{ $tx(orders.length === 1 ? '{count} order' : '{count} orders', { count: orders.length }) }}</span><v-btn variant="outlined" color="primary" prepend-icon="mdi-refresh" :loading="loading" @click="loadOrders">{{ t("common.refresh") }}</v-btn></div>
         </header>
 
-        <div v-if="placedOrder" class="placed-notice" role="status"><v-icon icon="mdi-check-circle" size="20" aria-hidden="true" /><span>Order #{{ orderReference(placedOrder.id) }} was placed and saved.</span><v-btn variant="text" color="primary" size="small" @click="openDetails(placedOrder)">View details</v-btn><v-btn variant="text" color="primary" size="small" @click="viewAllOrders">View all</v-btn></div>
-        <div v-if="error" class="orders-error" role="alert"><span>{{ error }}</span><v-btn color="primary" variant="text" @click="loadOrders">Try again</v-btn></div>
-        <div v-if="detailsUnavailable && orders.length" class="details-warning" role="status">Payment and event details are temporarily unavailable. Refresh to try again.</div>
+        <div v-if="placedOrder" class="placed-notice" role="status"><v-icon icon="mdi-check-circle" size="20" aria-hidden="true" /><span>{{ $tx('Order #') }}{{ orderReference(placedOrder.id) }} {{ $tx('was placed and saved.') }}</span><v-btn variant="text" color="primary" size="small" @click="openDetails(placedOrder)">{{ $tx('View details') }}</v-btn><v-btn variant="text" color="primary" size="small" @click="viewAllOrders">{{ $tx('View all') }}</v-btn></div>
+        <div v-if="error" class="orders-error" role="alert"><span>{{ $tx(error) }}</span><v-btn color="primary" variant="text" @click="loadOrders">{{ $tx('Try again') }}</v-btn></div>
+        <div v-if="detailsUnavailable && orders.length" class="details-warning" role="status">{{ $tx('Payment and event details are temporarily unavailable. Refresh to try again.') }}</div>
 
         <div v-if="orders.length" class="orders-controls">
-          <div class="filter-list" role="group" aria-label="Filter orders by status">
-            <button v-for="option in filterOptions" :key="option.value" type="button" :aria-pressed="activeFilter === option.value" :class="{ active: activeFilter === option.value }" @click="activeFilter = option.value">{{ option.label }} <span>{{ filterCount(option.value) }}</span></button>
+          <div class="filter-list" role="group" :aria-label="$tx('Filter orders by status')">
+            <button v-for="option in filterOptions" :key="option.value" type="button" :aria-pressed="activeFilter === option.value" :class="{ active: activeFilter === option.value }" @click="activeFilter = option.value">{{ $tx(option.label) }} <span>{{ filterCount(option.value) }}</span></button>
           </div>
-          <v-text-field v-model="search" label="Search orders" placeholder="Reference or product" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable />
+          <v-text-field v-model="search" :label="t('common.search')" :placeholder="t('orders.searchPlaceholder')" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable />
         </div>
 
-        <div v-if="loading && !orders.length" class="order-skeletons" role="status" aria-label="Loading orders"><v-skeleton-loader v-for="index in 3" :key="index" type="list-item-two-line, list-item" /></div>
-        <div v-else-if="!orders.length && !error" class="orders-empty" role="status"><v-icon icon="mdi-receipt-text" size="42" aria-hidden="true" /><h2>No orders yet</h2><p>Purchases confirmed from your cart will appear here.</p><v-btn color="primary" variant="flat" prepend-icon="mdi-storefront" @click="router.push('/search')">Browse goods</v-btn></div>
-        <div v-else-if="orders.length" class="order-list" aria-label="Your orders">
+        <div v-if="loading && !orders.length" class="order-skeletons" role="status" :aria-label="$tx('Loading orders')"><v-skeleton-loader v-for="index in 3" :key="index" type="list-item-two-line, list-item" /></div>
+        <div v-else-if="!orders.length && !error" class="orders-empty" role="status"><v-icon icon="mdi-receipt-text" size="42" aria-hidden="true" /><h2>{{ $tx('No orders yet') }}</h2><p>{{ $tx('Purchases confirmed from your cart will appear here.') }}</p><v-btn color="primary" variant="flat" prepend-icon="mdi-storefront" @click="router.push('/search')">{{ $tx('Browse goods') }}</v-btn></div>
+        <div v-else-if="orders.length" class="order-list" :aria-label="$tx('Your orders')">
           <BuyerOrderSummary v-for="order in filteredOrders" :key="order.id" :order="order" :details="orderDetails[order.id] ?? null" :details-unavailable="detailsUnavailable" :highlighted="order.id === highlightedOrderId" :action-loading="actionOrderId === order.id ? actionLoading : null" @view="openDetails" @action="handleOrderAction" @chat="openChat" />
-          <div v-if="!filteredOrders.length" class="orders-empty orders-empty--filtered" role="status"><h2>No matching orders</h2><p>Try another status or search term.</p><v-btn variant="outlined" color="primary" @click="activeFilter = 'all'; search = ''">Clear filters</v-btn></div>
+          <div v-if="!filteredOrders.length" class="orders-empty orders-empty--filtered" role="status"><h2>{{ $tx('No matching orders') }}</h2><p>{{ $tx('Try another status or search term.') }}</p><v-btn variant="outlined" color="primary" @click="activeFilter = 'all'; search = ''">{{ $tx('Clear filters') }}</v-btn></div>
         </div>
 
         <BuyerOrderDetailsDialog :model-value="Boolean(selectedOrder)" :order="selectedOrder" :details="selectedOrder ? orderDetails[selectedOrder.id] ?? null : null" :details-unavailable="detailsUnavailable" :pickup-localities="pickupLocalities" :action-loading="selectedOrder && actionOrderId === selectedOrder.id ? actionLoading : null" @update:model-value="value => { if (!value) closeDetails(); }" @action="handleOrderAction" @chat="openChat" />
-        <OrderActionReasonDialog v-model="reasonDialogOpen" title="Cancel order" prompt="Tell the Seller why you are cancelling this pending order. Cancellation may release reserved stock and follow the existing simulated refund policy." confirm-label="Cancel order" :loading="actionLoading === 'cancel'" @confirm="confirmCancel" />
+        <OrderActionReasonDialog v-model="reasonDialogOpen" :title="$tx('Cancel order')" prompt="Tell the Seller why you are cancelling this pending order. Cancellation may release reserved stock and follow the existing simulated refund policy." :confirm-label="$tx('Cancel order')" :loading="actionLoading === 'cancel'" @confirm="confirmCancel" />
         <v-dialog v-model="receiptDialogOpen" max-width="430" :persistent="Boolean(actionLoading)">
-          <v-card class="receipt-dialog" variant="flat"><h2>Confirm receipt</h2><p>Confirm that you received order #{{ pendingReceiptOrder ? orderReference(pendingReceiptOrder.id) : '' }}. This completes the transaction. For COD, the Seller must have recorded the simulated balance collection first.</p><div class="receipt-actions"><v-btn variant="text" :disabled="Boolean(actionLoading)" @click="receiptDialogOpen = false">Back</v-btn><v-btn color="primary" variant="flat" :loading="actionLoading === 'confirm_receipt'" :disabled="Boolean(actionLoading)" @click="confirmReceipt">Confirm receipt</v-btn></div></v-card>
+          <v-card class="receipt-dialog" variant="flat"><h2>{{ $tx('Confirm receipt') }}</h2><p>{{ $tx('Confirm that you received order #') }}{{ pendingReceiptOrder ? orderReference(pendingReceiptOrder.id) : '' }}{{ $tx('. This completes the transaction. For COD, the Seller must have recorded the simulated balance collection first.') }}</p><div class="receipt-actions"><v-btn variant="text" :disabled="Boolean(actionLoading)" @click="receiptDialogOpen = false">{{ $tx('Back') }}</v-btn><v-btn color="primary" variant="flat" :loading="actionLoading === 'confirm_receipt'" :disabled="Boolean(actionLoading)" @click="confirmReceipt">{{ $tx('Confirm receipt') }}</v-btn></div></v-card>
         </v-dialog>
       </v-container>
     </template>

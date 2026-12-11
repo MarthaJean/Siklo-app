@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { formatPricePhp, formatShortDate } from "@/pages/hometab/utils/helpers";
-import { fulfillmentMethodLabel, normalizeOrderAmount, orderReference, orderStatusLabel } from "@/services/ordersService";
+import { normalizeOrderAmount, orderReference } from "@/services/ordersService";
 import type { FulfillmentOrder } from "@/services/ordersService";
+import { tx, useI18n } from "@/stores/locale";
+import { useProductRatingsStore } from "@/stores/productRatings";
 import { availableBuyerActions, paymentMethodLabel, paymentStatusLabel } from "@/services/paymentService";
 import type { OrderActionDescriptor, OrderDetails } from "@/services/paymentService";
 
@@ -13,14 +15,17 @@ const emit = defineEmits<{
   (e: "chat", order: FulfillmentOrder): void;
 }>();
 const items = computed(() => props.order.fulfillment_order_items || []);
+const { t, orderStatusText, fulfillmentMethodText } = useI18n();
 const preview = computed(() => items.value.slice(0, 2));
+const ratingsStore = useProductRatingsStore();
+const allRated = computed(() => items.value.length > 0 && items.value.every((item) => ratingsStore.getOwnRating(item.listing_id)));
 const remaining = computed(() => Math.max(0, items.value.length - preview.value.length));
 const payment = computed(() => props.details?.payment ?? null);
 const paymentText = computed(() => props.detailsUnavailable || (!props.details && !props.order.is_legacy)
   ? "Payment details unavailable"
   : !payment.value || props.order.is_legacy
     ? "Payment information not recorded"
-    : `${paymentMethodLabel(payment.value.payment_method)} · ${paymentStatusLabel(payment.value.status)}`);
+    : `${tx(paymentMethodLabel(payment.value.payment_method))} · ${tx(paymentStatusLabel(payment.value.status))}`);
 const seller = computed(() => props.order.seller_display_name || props.details?.seller_name || "Seller name not recorded");
 const canChat = computed(() => !props.order.is_legacy && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(props.order.id));
 const actions = computed(() => availableBuyerActions(props.order, payment.value));
@@ -32,13 +37,13 @@ const statusTone = computed(() => ["cancelled", "declined"].includes(props.order
 </script>
 
 <template>
-  <article class="order-summary" :class="{ 'order-summary--highlighted': highlighted }" :aria-label="`Order ${orderReference(order.id)}`">
+  <article class="order-summary" :class="{ 'order-summary--highlighted': highlighted }" :aria-label="$tx('Order #{reference}', { reference: orderReference(order.id) })">
     <div class="summary-main">
       <div class="summary-top">
-        <div><p class="order-kicker">ORDER #{{ orderReference(order.id) }}</p><time :datetime="order.created_at">{{ formatShortDate(order.created_at) }}</time></div>
-        <span class="order-status" :class="`order-status--${statusTone}`"><v-icon icon="mdi-circle-medium" size="13" aria-hidden="true" />{{ orderStatusLabel(order.fulfillment_status) }}</span>
+        <div><p class="order-kicker">{{ $tx('ORDER #') }}{{ orderReference(order.id) }}</p><time :datetime="order.created_at">{{ formatShortDate(order.created_at) }}</time></div>
+        <span class="order-status" :class="`order-status--${statusTone}`"><v-icon icon="mdi-circle-medium" size="13" aria-hidden="true" />{{ orderStatusText(order.fulfillment_status) }}</span>
       </div>
-      <p class="seller-line">{{ seller }} <span aria-hidden="true">·</span> {{ fulfillmentMethodLabel(order) }}</p>
+      <p class="seller-line">{{ seller }} <span aria-hidden="true">·</span> {{ fulfillmentMethodText(order.fulfillment_method) }}</p>
       <div class="product-preview">
         <div class="preview-images" aria-hidden="true">
           <div v-for="item in items.slice(0, 3)" :key="item.listing_id" class="preview-image">
@@ -48,18 +53,18 @@ const statusTone = computed(() => ["cancelled", "declined"].includes(props.order
         </div>
         <div class="preview-copy">
           <p v-for="item in preview" :key="item.listing_id">{{ productName(item.listings?.title, item.listing_id) }} <span>× {{ item.quantity }}</span></p>
-          <p v-if="remaining" class="remaining">+{{ remaining }} more {{ remaining === 1 ? 'product' : 'products' }}</p>
-          <p v-if="!items.length" class="remaining">Product details unavailable</p>
+          <p v-if="remaining" class="remaining">+{{ remaining }} {{ $tx('more') }} {{ remaining === 1 ? 'product' : 'products' }}</p>
+          <p v-if="!items.length" class="remaining">{{ $tx('Product details unavailable') }}</p>
         </div>
       </div>
-      <p class="summary-meta">{{ items.length }} {{ items.length === 1 ? 'product' : 'products' }} <span aria-hidden="true">·</span> {{ paymentText }}</p>
+      <p class="summary-meta">{{ $tx(items.length === 1 ? '{count} product' : '{count} products', { count: items.length }) }} <span aria-hidden="true">·</span> {{ $tx(paymentText) }}</p>
     </div>
     <div class="summary-side">
-      <div class="summary-price"><span>Order total</span><strong>{{ formatPricePhp(normalizeOrderAmount(order.total_amount)) }}</strong></div>
+      <div class="summary-price"><span>{{ t("orders.orderTotal") }}</span><strong>{{ formatPricePhp(normalizeOrderAmount(order.total_amount)) }}</strong></div>
       <div class="summary-actions">
-        <v-btn variant="outlined" color="primary" size="small" @click="emit('view', order)">View order details</v-btn>
-        <v-btn v-if="confirmReceipt" variant="flat" color="primary" size="small" :loading="actionLoading === 'confirm_receipt'" :disabled="Boolean(actionLoading)" @click="emit('action', { order, action: confirmReceipt })">Confirm receipt</v-btn>
-        <v-btn v-else-if="canChat && !['cancelled', 'declined', 'completed'].includes(order.fulfillment_status)" variant="text" color="primary" size="small" prepend-icon="mdi-message-text" @click="emit('chat', order)">Coordinate delivery</v-btn>
+        <v-btn variant="outlined" color="primary" size="small" @click="emit('view', order)">{{ order.fulfillment_status === "completed" ? t(allRated ? "ratings.editRating" : "ratings.rateProduct") : t("orders.orderRef", { ref: orderReference(order.id) }) }}</v-btn>
+        <v-btn v-if="confirmReceipt" variant="flat" color="primary" class="text-white" size="small" :loading="actionLoading === 'confirm_receipt'" :disabled="Boolean(actionLoading)" @click="emit('action', { order, action: confirmReceipt })">{{ t("orders.confirmReceipt") }}</v-btn>
+        <v-btn v-else-if="canChat && !['cancelled', 'declined', 'completed'].includes(order.fulfillment_status)" variant="text" color="primary" size="small" prepend-icon="mdi-message-text" @click="emit('chat', order)">{{ t("orders.contactSeller") }}</v-btn>
       </div>
     </div>
   </article>

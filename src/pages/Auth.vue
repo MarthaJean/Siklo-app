@@ -5,6 +5,8 @@ import { useTheme } from "vuetify";
 import { useToast } from "vue-toastification";
 import LoginForm from "@/components/auth/LoginForm.vue";
 import RegisterForm from "@/components/auth/RegisterForm.vue";
+import LanguageSelector from "@/components/common/LanguageSelector.vue";
+import { useI18n } from "@/stores/locale";
 import { createDynamicThemeConfigFromExternal } from "@/themes/index";
 import { useAuthPageController } from "@/controller/authPageController";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +15,7 @@ const router = useRouter();
 const route = useRoute();
 const theme = useTheme();
 const toast = useToast();
+const { t } = useI18n();
 const { data: authPageData, loading: authPageLoading, error: authPageError, fetchAuthPageData } = useAuthPageController();
 const isLoginMode = ref(route.query.mode !== "register");
 const themeLoading = ref(true);
@@ -78,7 +81,7 @@ onMounted(async () => {
   <main class="auth-page">
     <div v-if="themeLoading || authPageLoading" class="auth-loading" role="status">
       <v-progress-circular indeterminate size="36" color="primary" />
-      Loading Siklo…
+      {{ $tx('Loading Siklo…') }}
     </div>
     <div v-else-if="authPageData || !isLoginMode" class="auth-shell" :class="{ 'is-register': !isLoginMode }">
       <section class="auth-form-side" :style="{ order: formSectionOrder }">
@@ -86,52 +89,53 @@ onMounted(async () => {
           <div class="auth-nav">
             <button class="auth-back" type="button" @click="navigateHome">
               <v-icon size="20" aria-hidden="true">mdi-arrow-left</v-icon>
-              Back to home
+              {{ t("common.back") }}
             </button>
+            <LanguageSelector variant="pill" />
             <img class="mobile-logo" src="/assets/siklo-wordmark.png" width="74" height="33" alt="Siklo" />
           </div>
           <header class="form-intro">
-            <h1>{{ isLoginMode ? 'Sign in to Siklo' : 'Create your account' }}</h1>
-            <p>{{ isLoginMode ? 'Access your listings and connect with buyers and sellers.' : 'Join Siklo to buy or sell reusable materials.' }}</p>
+            <h1>{{ isLoginMode ? t("auth.signInTitle") : t("auth.registerTitle") }}</h1>
+            <p>{{ isLoginMode ? t("auth.signInSubtitle") : t("auth.registerSubtitle") }}</p>
           </header>
           <div v-if="!isLoginMode" class="google-section">
             <button class="google-button" type="button" :disabled="!googleReady || googleBusy" @click="startGoogleSignIn">
               <img src="https://developers.google.com/static/identity/images/g-logo.png" width="20" height="20" alt="" aria-hidden="true" />
-              {{ googleBusy ? 'Connecting to Google…' : 'Continue with Google' }}
+              {{ googleBusy ? t("common.loading") : t("auth.continueWithGoogle") }}
             </button>
-            <span class="auth-divider">or sign up with email</span>
+            <span class="auth-divider">{{ $tx('or sign up with email') }}</span>
           </div>
           <LoginForm v-if="isLoginMode" />
           <RegisterForm v-else @switch-to-login="switchToLogin" />
           <div v-if="isLoginMode" class="google-section google-section-login">
-            <span class="auth-divider">or</span>
+            <span class="auth-divider">{{ $tx('or') }}</span>
             <button class="google-button" type="button" :disabled="!googleReady || googleBusy" @click="startGoogleSignIn">
               <img src="https://developers.google.com/static/identity/images/g-logo.png" width="20" height="20" alt="" aria-hidden="true" />
-              {{ googleBusy ? 'Connecting to Google…' : 'Continue with Google' }}
+              {{ googleBusy ? $tx('Connecting to Google…') : $tx('Continue with Google') }}
             </button>
           </div>
-          <p v-if="isLoginMode" class="auth-switch">New to Siklo? <button type="button" @click="switchToRegister">Create an account</button></p>
-          <p v-if="!googleReady" class="google-availability">Google sign-in requires secure account setup before it can be enabled.</p>
-          <p v-if="googleError" class="google-error" role="alert">{{ googleError }}</p>
+          <p v-if="isLoginMode" class="auth-switch">{{ $tx('New to Siklo?') }} <button type="button" @click="switchToRegister">{{ $tx('Create an account') }}</button></p>
+          <p v-if="!googleReady" class="google-availability">{{ $tx('Google sign-in requires secure account setup before it can be enabled.') }}</p>
+          <p v-if="googleError" class="google-error" role="alert">{{ $tx(googleError) }}</p>
           <v-alert v-if="themeError || authPageError" type="warning" variant="tonal" density="compact">
-            {{ themeError || authPageError }}
+            {{ $tx(themeError || authPageError) }}
           </v-alert>
         </div>
       </section>
       <aside v-if="!isLoginMode" class="register-story" :style="{ order: quoteSectionOrder }">
         <img class="register-wordmark" src="/assets/siklo-wordmark.png" width="110" height="49" alt="Siklo" />
         <div class="register-story-content">
-          <img class="register-mascot" src="/assets/siklo-seller-mascot.svg" width="164" height="164" alt="A friendly SIKLO carabao" />
-          <h2>Your harvest.<br />Your opportunity.</h2>
-          <p>Join a community finding new value in agricultural materials.</p>
+          <img class="register-mascot" src="/assets/siklo-seller-mascot.svg" width="164" height="164" :alt="$tx('A friendly SIKLO carabao')" />
+          <h2>{{ $tx('Your harvest.') }}<br />{{ $tx('Your opportunity.') }}</h2>
+          <p>{{ $tx('Join a community finding new value in agricultural materials.') }}</p>
         </div>
-        <span class="register-story-footer">SIKLO · Turning farm waste into value.</span>
+        <span class="register-story-footer">{{ $tx('SIKLO · Turning farm waste into value.') }}</span>
       </aside>
       <aside v-else class="story" :style="{ order: quoteSectionOrder }">
         <img src="/assets/siklo-wordmark.png" width="108" height="48" alt="Siklo" />
         <div class="story-copy">
-          <h2>Good things<br />come around.</h2>
-          <p>Find a new use for what’s left after the harvest. Connect with people who can put your materials to work.</p>
+          <h2>{{ $tx('Good things') }}<br />{{ $tx('come around.') }}</h2>
+          <p>{{ $tx('Find a new use for what’s left after the harvest. Connect with people who can put your materials to work.') }}</p>
         </div>
         <blockquote v-if="authPageData?.quote?.text">
           "{{ authPageData?.quote?.text }}"
@@ -139,7 +143,7 @@ onMounted(async () => {
         </blockquote>
       </aside>
     </div>
-    <v-alert v-else type="error">Unable to load the sign in page. Refresh to try again.</v-alert>
+    <v-alert v-else type="error">{{ $tx('Unable to load the sign in page. Refresh to try again.') }}</v-alert>
   </main>
 </template>
 

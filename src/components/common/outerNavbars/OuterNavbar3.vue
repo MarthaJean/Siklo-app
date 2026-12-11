@@ -410,8 +410,8 @@
             <v-list-item
               v-bind="activatorProps"
               :prepend-icon="themeIcon"
-              title="Theme"
-              :subtitle="`Current: ${currentTheme === 'dark' ? 'Dark' : 'Light'} Mode`"
+              :title="$tx('Theme')"
+              :subtitle="$tx(currentTheme === 'dark' ? 'Current: Dark Mode' : 'Current: Light Mode')"
               rounded="xl"
               class="ma-2"
             />

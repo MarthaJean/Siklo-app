@@ -3,7 +3,7 @@
     <div class="auth-inputs login-inputs">
       <v-text-field
         v-model="loginForm.email"
-        label="Email"
+        :label="$tx('Email')"
         type="email"
         autocomplete="email"
         name="email"
@@ -13,13 +13,13 @@
         variant="outlined"
         density="comfortable"
         :rules="[requiredValidator, emailValidator]"
-        :error-messages="errors.email"
+        :error-messages="$tx(errors.email)"
         prepend-inner-icon="mdi-email"
       />
 
       <v-text-field
         v-model="loginForm.password"
-        :label="passwordLabel"
+        :label="$tx(passwordLabel)"
         :type="showPassword ? 'text' : 'password'"
         autocomplete="current-password"
         name="password"
@@ -27,14 +27,14 @@
         variant="outlined"
         density="comfortable"
         :rules="[requiredValidator]"
-        :error-messages="errors.password"
+        :error-messages="$tx(errors.password)"
         prepend-inner-icon="mdi-lock"
       >
         <template #append-inner>
           <button
             type="button"
             class="password-toggle"
-            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+            :aria-label="showPassword ? $tx('Hide password') : $tx('Show password')"
             :aria-pressed="showPassword"
             @click="showPassword = !showPassword"
           >
@@ -43,7 +43,7 @@
         </template>
       </v-text-field>
     </div>
-    <router-link class="auth-recovery" to="/auth/recovery">Forgot password?</router-link>
+    <router-link class="auth-recovery" to="/auth/recovery">{{ $tx('Forgot password?') }}</router-link>
     <v-btn
       type="submit"
       class="auth-submit"
@@ -52,7 +52,7 @@
       :loading="isLoading"
       :disabled="!formValid || isLoading"
     >
-      Sign in
+      {{ $tx('Sign in') }}
     </v-btn>
   </v-form>
 </template>

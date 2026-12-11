@@ -56,9 +56,9 @@ const formatDate = (dateString: string) => {
       <v-col cols="12">
         <div class="d-flex justify-space-between align-center">
           <div>
-            <h1 class="text-h4 font-weight-bold mb-2">User Roles Management</h1>
+            <h1 class="text-h4 font-weight-bold mb-2">{{ $tx('User Roles Management') }}</h1>
             <p class="text-body-1 text-grey-darken-1">
-              Manage system roles and permissions
+              {{ $tx('Manage system roles and permissions') }}
             </p>
           </div>
 
@@ -76,7 +76,7 @@ const formatDate = (dateString: string) => {
           @click:close="clearError"
           class="mb-4"
         >
-          {{ error }}
+          {{ $tx(error) }}
         </v-alert>
       </v-col>
     </v-row>
@@ -93,7 +93,7 @@ const formatDate = (dateString: string) => {
           @click="refreshRoles"
           :loading="loading"
         >
-          Refresh
+          {{ $tx('Refresh') }}
         </v-btn>
       </v-col>
     </v-row>
@@ -144,7 +144,7 @@ const formatDate = (dateString: string) => {
             </div>
 
             <h3 class="text-h6 font-weight-medium mb-2">
-              {{ role.title || 'Untitled Role' }}
+              {{ role.title || $tx('Untitled Role') }}
             </h3>
 
             <div class="d-flex align-center text-body-2 text-grey-darken-1">
@@ -185,17 +185,17 @@ const formatDate = (dateString: string) => {
             </div>
 
             <h3 class="text-h6 font-weight-medium mb-2 text-primary">
-              Add New Role
+              {{ $tx('Add New Role') }}
             </h3>
 
             <div class="d-flex align-center text-body-2 text-grey-darken-1">
               <v-icon size="16" class="mr-1">mdi-plus-circle</v-icon>
-              Click to create new role
+              {{ $tx('Click to create new role') }}
             </div>
 
             <div class="d-flex align-center text-body-2 text-grey-darken-1 mt-1">
               <v-icon size="16" class="mr-1">mdi-account-plus</v-icon>
-              Create role
+              {{ $tx('Create role') }}
             </div>
           </v-card-text>
         </v-card>
@@ -209,9 +209,9 @@ const formatDate = (dateString: string) => {
           <v-icon size="96" color="grey-lighten-1" class="mb-4">
             mdi-account-group-outline
           </v-icon>
-          <h3 class="text-h4 mb-3">No roles found</h3>
+          <h3 class="text-h4 mb-3">{{ $tx('No roles found') }}</h3>
           <p class="text-body-1 text-grey-darken-1 mb-6">
-            Get started by creating your first role
+            {{ $tx('Get started by creating your first role') }}
           </p>
           <v-btn
             color="primary"
@@ -219,7 +219,7 @@ const formatDate = (dateString: string) => {
             prepend-icon="mdi-plus"
             @click="openCreateDialog"
           >
-            Create First Role
+            {{ $tx('Create First Role') }}
           </v-btn>
         </div>
       </v-col>
@@ -232,23 +232,23 @@ const formatDate = (dateString: string) => {
           <v-icon size="96" color="grey-lighten-1" class="mb-4">
             mdi-magnify
           </v-icon>
-          <h3 class="text-h5 mb-3">No roles match your search</h3>
+          <h3 class="text-h5 mb-3">{{ $tx('No roles match your search') }}</h3>
           <p class="text-body-1 text-grey-darken-1 mb-6">
-            Try adjusting your search criteria or create a new role
+            {{ $tx('Try adjusting your search criteria or create a new role') }}
           </p>
           <div class="d-flex justify-center ga-3">
             <v-btn
               variant="outlined"
               @click="searchQuery = ''"
             >
-              Clear Search
+              {{ $tx('Clear Search') }}
             </v-btn>
             <v-btn
               color="primary"
               prepend-icon="mdi-plus"
               @click="openCreateDialog"
             >
-              Create New Role
+              {{ $tx('Create New Role') }}
             </v-btn>
           </div>
         </div>

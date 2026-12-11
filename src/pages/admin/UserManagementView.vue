@@ -10,7 +10,7 @@ const directory = shallowRef<InstanceType<typeof UserManagementTable> | null>(nu
   <InnerLayoutWrapper>
     <template #content>
       <main class="admin-page">
-        <header class="admin-heading admin-heading--actions"><div><p class="admin-eyebrow">SIKLO / ADMINISTRATION</p><h1>User management</h1><p>Manage registered marketplace accounts.</p></div><v-btn variant="outlined" color="primary" prepend-icon="mdi-refresh" @click="directory?.load()">Refresh</v-btn></header>
+        <header class="admin-heading admin-heading--actions"><div><p class="admin-eyebrow">{{ $tx('SIKLO / ADMINISTRATION') }}</p><h1>{{ $tx('User management') }}</h1><p>{{ $tx('Manage registered marketplace accounts.') }}</p></div><v-btn variant="outlined" color="primary" prepend-icon="mdi-refresh" @click="directory?.load()">{{ $tx('Refresh') }}</v-btn></header>
         <UserManagementTable ref="directory" />
       </main>
     </template>
