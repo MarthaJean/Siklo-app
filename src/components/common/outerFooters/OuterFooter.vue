@@ -99,7 +99,7 @@
       <v-row>
         <v-col class="text-center" cols="12">
           <div class="text-caption">
-            Built with
+            {{ $tx('Built with') }}
             <template
               v-for="(tech, index) in footerConfig.technologies"
               :key="tech.name"

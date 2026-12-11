@@ -3,14 +3,13 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useToast } from "vue-toastification";
 import { useAuthUserStore } from "@/stores/authUser";
 import { useListingsDataStore } from "@/stores/listingsData";
-import {
-  getMarketplaceLocality,
-  getMappedMarketplaceLocalities,
-} from "@/utils/marketplaceLocalities";
 import { useListingPublicLocalitiesStore } from "@/stores/listingPublicLocalities";
 import { INVENTORY_UNIT_OPTIONS } from "@/services/inventoryCore";
 import ListingPhotoPicker from "@/pages/seller/ListingPhotoPicker.vue";
 import AiListingAssistant from "@/components/seller/AiListingAssistant.vue";
+import ListingLocationEditor from "@/components/location/ListingLocationEditor.vue";
+import type { ListingPickupDraft } from "@/utils/listingPickupLocation";
+import { txQuantity, useI18n } from "@/stores/locale";
 import {
   mergeAiSuggestionIntoForm,
   SUPPORTED_BIOWASTE_CATEGORIES,
@@ -25,26 +24,18 @@ const toast = useToast();
 const authStore = useAuthUserStore();
 const listingsStore = useListingsDataStore();
 const publicLocalitiesStore = useListingPublicLocalitiesStore();
+const { t } = useI18n();
 
 const isSubmitting = ref(false);
 const aiAssistantRef = ref<InstanceType<typeof AiListingAssistant> | null>(null);
+const locationEditorRef = ref<InstanceType<typeof ListingLocationEditor> | null>(null);
 const imageFile = ref<File | null>(null);
 const imagePreviewUrl = ref<string | null>(null);
 const photoError = ref<string | null>(null);
 const priceFallbackUsed = ref(false);
 
-const pickupLocality = ref("");
-const pickupProvince = ref("");
-const pickupConsent = ref(false);
+const pickupDraft = ref<ListingPickupDraft | null>(null);
 const locationError = ref<string | null>(null);
-const localityType = ref<"city" | "municipality">("city");
-const marketplaceLocalityOptions = getMappedMarketplaceLocalities();
-const marketplaceLocalitySelectOptions = marketplaceLocalityOptions.map(
-  (entry) => ({
-    title: `${entry.locality}, ${entry.province}`,
-    value: `${entry.locality}|${entry.localityType}|${entry.province}`,
-  }),
-);
 
 const form = ref({
   title: "",
@@ -57,45 +48,6 @@ const form = ref({
   measurementUnit: "",
   estimatedWeightKg: null as number | null,
 });
-
-const selectedPublicLocality = computed(() => {
-  if (!pickupLocality.value.trim() || !pickupProvince.value.trim()) return null;
-  const mapped = getMarketplaceLocality(
-    pickupLocality.value,
-    pickupProvince.value,
-  );
-
-  return {
-    locality: mapped?.locality || "",
-    localityType: mapped?.localityType || localityType.value,
-    province: mapped?.province || "",
-  };
-});
-
-const selectedMarketplaceLocality = computed(() =>
-  marketplaceLocalityOptions.find((entry) =>
-    entry.locality === pickupLocality.value &&
-    entry.province === pickupProvince.value &&
-    entry.localityType === localityType.value,
-  ),
-);
-
-const selectedMarketplaceLocalityValue = computed(() => {
-  const selected = selectedMarketplaceLocality.value;
-  return selected
-    ? `${selected.locality}|${selected.localityType}|${selected.province}`
-    : null;
-});
-
-const selectMarketplaceLocality = (value: string | null) => {
-  const selected = marketplaceLocalityOptions.find(
-    (entry) =>
-      `${entry.locality}|${entry.localityType}|${entry.province}` === value,
-  );
-  pickupLocality.value = selected?.locality || "";
-  pickupProvince.value = selected?.province || "";
-  localityType.value = selected?.localityType || "city";
-};
 
 const sellerId = computed(() => authStore.userData?.id || null);
 
@@ -123,11 +75,9 @@ const resetForm = () => {
     estimatedWeightKg: null,
   };
   priceFallbackUsed.value = false;
-  pickupLocality.value = "";
-  pickupProvince.value = "";
-  localityType.value = "city";
-  pickupConsent.value = false;
+  pickupDraft.value = null;
   locationError.value = null;
+  locationEditorRef.value?.reset();
   aiAssistantRef.value?.reset();
   clearImage();
 };
@@ -217,8 +167,7 @@ const createListing = async () => {
 
   isSubmitting.value = true;
   locationError.value = null;
-  const shareLocality = pickupConsent.value;
-  const localityToSave = selectedPublicLocality.value;
+  const draftToSave = pickupDraft.value ? { ...pickupDraft.value } : null;
 
   try {
     let uploadedImagePath: string | null = null;
@@ -263,17 +212,16 @@ const createListing = async () => {
     }
 
     resetForm();
-    if (shareLocality && localityToSave) {
+    if (draftToSave && draftToSave.publicly_confirmed) {
       try {
         await publicLocalitiesStore.savePublicLocality({
           listing_id: listing.id,
-          pickup_locality: localityToSave.locality,
-          pickup_locality_type: localityToSave.localityType,
-          pickup_province: localityToSave.province,
+          ...draftToSave,
+          publicly_confirmed: true,
         });
       } catch (cause) {
         locationError.value =
-          `The listing was created, but its locality was not shared: ${cause instanceof Error ? cause.message : "unknown error"}. Use the listing location controls to retry; do not create a duplicate listing.`;
+          `The listing was created, but its pickup location was not shared: ${cause instanceof Error ? cause.message : "unknown error"}. Use Edit Listing to retry; do not create a duplicate listing.`;
       }
     }
     toast.success("Listing published to Siklo Marketplace!");
@@ -303,23 +251,23 @@ onUnmounted(() => {
 
 <template>
   <div class="seller-create-panel">
-    <aside class="create-preview-column" aria-label="Product photo and preview">
+    <aside class="create-preview-column" :aria-label="$tx('Product photo and preview')">
       <section class="create-side-section" aria-labelledby="create-photo-heading">
-        <h2 id="create-photo-heading">Product photography</h2>
-        <ListingPhotoPicker :src="imagePreviewUrl" :pending="!!imageFile" :error="photoError" :disabled="isSubmitting" :alt="form.title || 'Selected material photo'" @select="handleFile" @clear="clearImage" />
+        <h2 id="create-photo-heading">{{ t("seller.productPhotography") }}</h2>
+        <ListingPhotoPicker :src="imagePreviewUrl" :pending="!!imageFile" :error="photoError" :disabled="isSubmitting" :alt="form.title || $tx('Selected material photo')" @select="handleFile" @clear="clearImage" />
       </section>
-      <section class="draft-preview" aria-label="Unpublished listing preview">
-        <p class="create-kicker">UNPUBLISHED DRAFT · BUYER VIEW</p>
+      <section class="draft-preview" :aria-label="$tx('Unpublished listing preview')">
+        <p class="create-kicker">{{ $tx('UNPUBLISHED DRAFT · BUYER VIEW') }}</p>
         <div class="draft-photo">
-          <img v-if="imagePreviewUrl" :src="imagePreviewUrl" :alt="form.title || 'Draft material photo'" />
+          <img v-if="imagePreviewUrl" :src="imagePreviewUrl" :alt="form.title || $tx('Draft material photo')" />
           <v-icon v-else icon="mdi-package-variant-closed" size="34" aria-hidden="true" />
         </div>
         <div class="draft-details">
-          <small>{{ form.type.trim() || 'Material category' }}</small>
-          <strong>{{ form.title.trim() || 'Your material title' }}</strong>
+          <small>{{ form.type.trim() || $tx('Material category') }}</small>
+          <strong>{{ form.title.trim() || $tx('Your material title') }}</strong>
           <span v-if="form.quality.trim()">{{ form.quality }}</span>
-          <p>{{ formattedPrice || 'Set a price' }}<small v-if="form.measurementUnit"> / {{ form.measurementUnit }}</small></p>
-          <span>{{ form.availableQuantity === null ? 'Set available stock' : `${form.availableQuantity} ${form.measurementUnit || 'units'} available` }}</span>
+          <p>{{ formattedPrice || $tx('Set a price') }}<small v-if="form.measurementUnit"> / {{ form.measurementUnit }}</small></p>
+          <span>{{ form.availableQuantity === null ? $tx('Set available stock') : $tx('{stock} available', { stock: txQuantity(form.availableQuantity, form.measurementUnit) }) }}</span>
         </div>
       </section>
     </aside>
@@ -339,46 +287,46 @@ onUnmounted(() => {
         @select-photo="handleFile"
         @apply-suggestion="applyAiSuggestion"
       />
-      <section class="create-section" aria-labelledby="material-heading"><h2 id="material-heading">Material information</h2>
+      <section class="create-section" aria-labelledby="material-heading"><h2 id="material-heading">{{ $tx('Material information') }}</h2>
     <v-row dense>
       <v-col cols="12" md="6">
-        <label class="field-label" for="create-title">Listing title</label>
+        <label class="field-label" for="create-title">{{ $tx('Listing title') }}</label>
         <v-text-field
           v-model="form.title"
           id="create-title"
-          placeholder="Name the material"
+          :placeholder="$tx('Name the material')"
           variant="outlined"
           density="comfortable"
         />
       </v-col>
       <v-col cols="12" md="6">
-        <label class="field-label" for="create-type">Material category</label>
+        <label class="field-label" for="create-type">{{ t("seller.materialCategory") }}</label>
         <v-combobox
           v-model="form.type"
           id="create-type"
           :items="SUPPORTED_BIOWASTE_CATEGORIES"
-          placeholder="e.g. Agricultural Residue"
+          :placeholder="$tx('e.g. Agricultural Residue')"
           variant="outlined"
           density="comfortable"
           clearable
         />
       </v-col>
       <v-col cols="12">
-        <label class="field-label" for="create-description">Description</label>
+        <label class="field-label" for="create-description">{{ t("seller.description") }}</label>
         <v-textarea
           v-model="form.description"
           id="create-description"
-          placeholder="Describe the material and its condition"
+          :placeholder="$tx('Describe the material and its condition')"
           variant="outlined"
           density="comfortable"
           rows="3"
         />
       </v-col>
-      <v-col cols="12" md="6"><label class="field-label" for="create-quality">Condition / quality</label><v-text-field v-model="form.quality" id="create-quality" placeholder="e.g. Clean and dry" variant="outlined" density="comfortable" /></v-col>
+      <v-col cols="12" md="6"><label class="field-label" for="create-quality">{{ t("seller.conditionQuality") }}</label><v-text-field v-model="form.quality" id="create-quality" :placeholder="$tx('e.g. Clean and dry')" variant="outlined" density="comfortable" /></v-col>
     </v-row></section>
-    <section class="create-section" aria-labelledby="pricing-heading"><h2 id="pricing-heading">Pricing and inventory</h2><v-row dense>
+    <section class="create-section" aria-labelledby="pricing-heading"><h2 id="pricing-heading">{{ t("seller.pricingInventory") }}</h2><v-row dense>
       <v-col cols="12" md="6">
-        <label class="field-label" for="create-price">Price in Philippine pesos</label>
+        <label class="field-label" for="create-price">{{ t("seller.pricePhp") }}</label>
         <v-text-field
           v-model.number="form.price"
           id="create-price"
@@ -395,11 +343,11 @@ onUnmounted(() => {
           v-if="priceFallbackUsed"
           class="text-caption text-warning-emphasis"
         >
-          Invalid price detected. Fallback applied: ₱0.00
+          {{ $tx('Invalid price detected. Fallback applied: ₱0.00') }}
         </div>
       </v-col>
       <v-col cols="12" md="6">
-        <label class="field-label" for="create-stock">Available stock</label>
+        <label class="field-label" for="create-stock">{{ t("seller.availableStock") }}</label>
         <v-text-field
           v-model.number="form.availableQuantity"
           id="create-stock"
@@ -413,20 +361,20 @@ onUnmounted(() => {
         />
       </v-col>
       <v-col cols="12" md="6">
-        <label class="field-label" for="create-unit">Measurement unit</label>
+        <label class="field-label" for="create-unit">{{ t("seller.measurementUnit") }}</label>
         <v-select
           v-model="form.measurementUnit"
           id="create-unit"
           :items="INVENTORY_UNIT_OPTIONS"
           item-title="title"
           item-value="value"
-          placeholder="Choose a unit"
+          :placeholder="$tx('Choose a unit')"
           variant="outlined"
           density="comfortable"
         />
       </v-col>
       <v-col cols="12" md="6">
-        <label class="field-label" for="shipment-weight">Shipment weight per unit</label>
+        <label class="field-label" for="shipment-weight">{{ t("seller.shipmentWeight") }}</label>
         <v-text-field
           v-model.number="form.estimatedWeightKg"
           id="shipment-weight"
@@ -437,69 +385,35 @@ onUnmounted(() => {
           suffix="kg"
           variant="outlined"
           density="comfortable"
-          hint="Used only for delivery capacity and pricing."
+          :hint="$tx('Used only for delivery capacity and pricing.')"
           persistent-hint
         />
       </v-col>
     </v-row></section>
 
     <section class="create-section create-locality" aria-labelledby="locality-heading">
-      <div class="map-header">
-        <h2 id="locality-heading">Public pickup locality</h2>
-        <div v-if="locationError" class="text-caption text-error">
-          {{ locationError }}
-        </div>
-      </div>
-      <p class="text-body-2 text-medium-emphasis">
-        Choose the city or municipality only. Siklo does not collect or publish device GPS or a home address.
-      </p>
-      <v-row dense>
-        <v-col cols="12" md="7">
-          <label class="field-label" for="create-locality">City or municipality (optional)</label>
-          <v-select
-            :model-value="selectedMarketplaceLocalityValue"
-            id="create-locality"
-            :items="marketplaceLocalitySelectOptions"
-            placeholder="Choose a verified locality"
-            variant="outlined"
-            density="comfortable"
-            @update:model-value="selectMarketplaceLocality"
-          />
-        </v-col>
-        <v-col cols="12" md="5">
-          <p v-if="selectedMarketplaceLocality" class="text-body-2 mb-0">
-            Selected locality: {{ selectedMarketplaceLocality.localityType }} in {{ selectedMarketplaceLocality.province }}
-          </p>
-          <p v-else class="text-body-2 text-medium-emphasis mb-0">
-            Select a supported city or municipality to share its general area. If yours is not listed, leave this optional location private.
-          </p>
-        </v-col>
-      </v-row>
-      <v-checkbox
-        v-model="pickupConsent"
-        :disabled="!selectedPublicLocality"
-        color="primary"
-        hide-details
-        label="I agree to show this city/municipality on this listing to marketplace visitors."
+      <ListingLocationEditor
+        ref="locationEditorRef"
+        v-model="pickupDraft"
+        :disabled="isSubmitting"
+        :error-message="locationError"
       />
-      <div v-if="selectedPublicLocality" class="text-caption text-medium-emphasis mt-2">
-        The map uses a generalized locality center only where Siklo has a verified map reference; this is not your pickup address.
-      </div>
     </section>
 
     </div>
 
     <div class="create-actions d-flex justify-end ga-2">
       <v-btn variant="text" :disabled="isSubmitting" @click="resetForm">
-        Clear
+        {{ t("common.clear") }}
       </v-btn>
       <v-btn
         color="primary"
         variant="flat"
+        class="text-white"
         :loading="isSubmitting"
         @click="createListing"
       >
-        Create Listing
+        {{ t("seller.createListing") }}
       </v-btn>
     </div>
   </div>

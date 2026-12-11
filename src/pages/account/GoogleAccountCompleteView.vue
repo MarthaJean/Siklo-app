@@ -110,23 +110,23 @@ async function returnToSignIn() {
   <main class="completion-page">
     <section class="completion-card">
       <img src="/assets/siklo-wordmark.png" alt="SIKLO" width="100" height="45" />
-      <p class="eyebrow">SIKLO / NEW ACCOUNT</p>
-      <h1>Make Siklo yours.</h1>
-      <p>Choose how you will use the marketplace. Your Google account stays connected to this profile.</p>
-      <p v-if="checking" role="status">Checking your account…</p>
-      <p v-if="error" class="completion-error" role="alert">{{ error }}</p>
+      <p class="eyebrow">{{ $tx('SIKLO / NEW ACCOUNT') }}</p>
+      <h1>{{ $tx('Make Siklo yours.') }}</h1>
+      <p>{{ $tx('Choose how you will use the marketplace. Your Google account stays connected to this profile.') }}</p>
+      <p v-if="checking" role="status">{{ $tx('Checking your account…') }}</p>
+      <p v-if="error" class="completion-error" role="alert">{{ $tx(error) }}</p>
       <form v-if="!checking && canComplete" @submit.prevent="completeAccount">
         <fieldset>
-          <legend>Choose your account type</legend>
+          <legend>{{ $tx('Choose your account type') }}</legend>
           <label v-for="option in [{ value: 'buyer', title: 'Buyer', description: 'Find reusable materials.', icon: 'mdi-shopping' }, { value: 'seller', title: 'Seller', description: 'List reusable materials.', icon: 'mdi-storefront' }]" :key="option.value" :class="{ selected: accountType === option.value }">
             <input v-model="accountType" type="radio" name="accountType" :value="option.value" required />
             <v-icon aria-hidden="true">{{ option.icon }}</v-icon>
-            <span><strong>{{ option.title }}</strong><small>{{ option.description }}</small></span>
+            <span><strong>{{ $tx(option.title) }}</strong><small>{{ $tx(option.description) }}</small></span>
           </label>
         </fieldset>
-        <label class="username-label" for="google-username">Username</label>
+        <label class="username-label" for="google-username">{{ $tx('Username') }}</label>
         <input id="google-username" v-model="username" name="username" autocomplete="username" maxlength="20" required aria-describedby="google-username-hint" />
-        <small id="google-username-hint">3–20 letters, numbers, dots, hyphens or underscores. No repeated or trailing punctuation.</small>
+        <small id="google-username-hint">{{ $tx('3–20 letters, numbers, dots, hyphens or underscores. No repeated or trailing punctuation.') }}</small>
         <div class="google-location-block">
           <LocationPicker
             v-model="accountLocation"
@@ -137,9 +137,9 @@ async function returnToSignIn() {
             :error-message="locationError"
           />
         </div>
-        <button class="complete-button" type="submit" :disabled="saving || !accountLocation">{{ saving ? 'Saving account…' : 'Continue to Siklo' }}</button>
+        <button class="complete-button" type="submit" :disabled="saving || !accountLocation">{{ saving ? $tx('Saving account…') : $tx('Continue to Siklo') }}</button>
       </form>
-      <button class="return-link" type="button" @click="returnToSignIn">Back to sign in</button>
+      <button class="return-link" type="button" @click="returnToSignIn">{{ $tx('Back to sign in') }}</button>
     </section>
   </main>
 </template>

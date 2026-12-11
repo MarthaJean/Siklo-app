@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tx } from "@/stores/locale";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import DeliveryRouteMap from "@/pages/hometab/components/DeliveryRouteMap.vue";
 import { geocodeAddress, reverseGeocode } from "@/services/deliveryService";
@@ -299,7 +300,7 @@ const resolveManualCoordinates = async () => {
           requiresApproximateConfirmation.value = true;
           approximateConfirmed.value = false;
           setStatus(
-            `Only an approximate ${selectedCity.value.name} area reference was found. Confirm to use this approximate area, or pin your exact area on the map.`,
+            tx("Only an approximate {city} area reference was found. Confirm to use this approximate area, or pin your exact area on the map.", { city: selectedCity.value.name }),
             "info",
           );
           return;
@@ -325,7 +326,7 @@ const resolveManualCoordinates = async () => {
       requiresApproximateConfirmation.value = true;
       approximateConfirmed.value = false;
       setStatus(
-        `Using approximate ${curated.locality} center because live address lookup was unavailable. Confirm this approximate area or pin your location on the map.`,
+        tx("Using approximate {city} center because live address lookup was unavailable. Confirm this approximate area or pin your location on the map.", { city: curated.locality }),
         "warning",
       );
       return;
@@ -542,7 +543,7 @@ const handleMapSelect = async (point: { latitude: number; longitude: number }) =
         suppressWatch = false;
       }
       setStatus(
-        `Map pin confirmed in ${selectedCity.value?.name ?? resolvedPsgc.city?.name ?? reversed.locality}, ${selectedProvince.value?.name ?? resolvedPsgc.provinceName}.`,
+        tx("Map pin confirmed in {city}, {province}.", { city: selectedCity.value?.name ?? resolvedPsgc.city?.name ?? reversed.locality, province: selectedProvince.value?.name ?? resolvedPsgc.provinceName }),
         "success",
       );
     } catch {
@@ -664,10 +665,10 @@ onUnmounted(() => {
       <div class="lp-title-group">
         <legend class="lp-legend">
           <v-icon icon="mdi-map-marker-radius" size="18" aria-hidden="true" />
-          {{ legend }}
+          {{ $tx(legend) }}
           <span v-if="required" class="lp-required" aria-hidden="true">*</span>
         </legend>
-        <p class="lp-purpose">{{ purposeText }}</p>
+        <p class="lp-purpose">{{ $tx(purposeText) }}</p>
       </div>
       <div class="lp-header-actions">
         <button
@@ -684,7 +685,7 @@ onUnmounted(() => {
             aria-hidden="true"
           />
           <v-icon v-else icon="mdi-crosshairs-gps" size="16" aria-hidden="true" />
-          <span>{{ locating ? "Locating…" : "Use My Current Location" }}</span>
+          <span>{{ locating ? $tx('Locating…') : $tx('Use My Current Location') }}</span>
         </button>
         <button
           type="button"
@@ -693,24 +694,24 @@ onUnmounted(() => {
           @click="showMap = !showMap"
         >
           <v-icon :icon="showMap ? 'mdi-map-minus-outline' : 'mdi-map-marker-plus-outline'" size="16" aria-hidden="true" />
-          <span>{{ showMap ? "Hide map" : "Pin on map" }}</span>
+          <span>{{ showMap ? $tx('Hide map') : $tx('Pin on map') }}</span>
         </button>
       </div>
     </div>
 
-    <div v-if="showGpsConsent" class="lp-gps-consent" role="region" aria-label="Location permission notice">
+    <div v-if="showGpsConsent" class="lp-gps-consent" role="region" :aria-label="$tx('Location permission notice')">
       <div class="lp-gps-consent-copy">
-        <strong>Allow location access?</strong>
+        <strong>{{ $tx('Allow location access?') }}</strong>
         <span>
-          SIKLO will ask your browser for your current coordinates to fill your address and prioritize nearby sellers. Exact coordinates are never shown publicly.
+          {{ $tx('SIKLO will ask your browser for your current coordinates to fill your address and prioritize nearby sellers. Exact coordinates are never shown publicly.') }}
         </span>
       </div>
       <div class="lp-gps-consent-actions">
         <button type="button" class="lp-btn-primary" @click="executeBrowserGeolocation">
-          Allow &amp; Detect
+          {{ $tx('Allow & Detect') }}
         </button>
         <button type="button" class="lp-btn-secondary" @click="cancelGpsConsent">
-          Enter manually
+          {{ $tx('Enter manually') }}
         </button>
       </div>
     </div>
@@ -721,7 +722,7 @@ onUnmounted(() => {
         :items="provinceItems"
         item-title="title"
         item-value="value"
-        label="Province"
+        :label="$tx('Province')"
         name="province"
         autocomplete="address-level1"
         variant="outlined"
@@ -730,7 +731,7 @@ onUnmounted(() => {
         hide-details="auto"
         prepend-inner-icon="mdi-map-outline"
         :menu-props="{ maxHeight: 280 }"
-        no-data-text="No matching province"
+        :no-data-text="$tx('No matching province')"
       >
         <template #item="{ props: itemProps, item }">
           <v-list-item v-bind="itemProps" :subtitle="item.raw?.regionShort" />
@@ -742,7 +743,7 @@ onUnmounted(() => {
         :items="cityItems"
         item-title="title"
         item-value="value"
-        label="City or Municipality"
+        :label="$tx('City or Municipality')"
         name="city"
         autocomplete="address-level2"
         variant="outlined"
@@ -751,7 +752,7 @@ onUnmounted(() => {
         hide-details="auto"
         prepend-inner-icon="mdi-city-variant-outline"
         :menu-props="{ maxHeight: 280 }"
-        no-data-text="Select a province first"
+        :no-data-text="$tx('Select a province first')"
       >
         <template #item="{ props: itemProps, item }">
           <v-list-item v-bind="itemProps" :subtitle="item.raw?.subtitle" />
@@ -763,7 +764,7 @@ onUnmounted(() => {
         :items="barangayItems"
         item-title="title"
         item-value="value"
-        label="Barangay"
+        :label="$tx('Barangay')"
         name="barangay"
         autocomplete="address-level3"
         variant="outlined"
@@ -774,27 +775,27 @@ onUnmounted(() => {
         clearable
         prepend-inner-icon="mdi-home-map-marker"
         :menu-props="{ maxHeight: 280 }"
-        no-data-text="No barangays available"
+        :no-data-text="$tx('No barangays available')"
       />
 
       <v-text-field
         v-model="addressDetails"
-        label="Street / Purok / Landmark (optional)"
+        :label="$tx('Street / Purok / Landmark (optional)')"
         name="addressDetails"
         autocomplete="street-address"
         variant="outlined"
         :density="compact ? 'compact' : 'comfortable'"
         hide-details="auto"
         prepend-inner-icon="mdi-sign-direction"
-        placeholder="e.g. Purok 4, near public market"
+        :placeholder="$tx('e.g. Purok 4, near public market')"
         @blur="onAddressDetailsBlur"
       />
     </div>
 
     <div v-if="selectedProvince" class="lp-region-line">
-      <span>Region: <strong>{{ selectedProvince.regionName }}</strong></span>
+      <span>{{ $tx('Region:') }} <strong>{{ selectedProvince.regionName }}</strong></span>
       <span v-if="selectedCity?.independent" class="lp-independent-note">
-        · {{ selectedCity.name }} is an independent city
+        · {{ selectedCity.name }} {{ $tx('is an independent city') }}
       </span>
     </div>
 
@@ -824,14 +825,14 @@ onUnmounted(() => {
         size="16"
         aria-hidden="true"
       />
-      <span>{{ statusMessage }}</span>
+      <span>{{ $tx(statusMessage) }}</span>
       <button
         v-if="requiresApproximateConfirmation && !approximateConfirmed && resolvedPoint"
         type="button"
         class="lp-inline-confirm"
         @click="confirmApproximateArea"
       >
-        Confirm approximate area
+        {{ $tx('Confirm approximate area') }}
       </button>
     </div>
 
@@ -840,19 +841,19 @@ onUnmounted(() => {
       <div class="lp-confirmed-copy">
         <strong>{{ builtLocation.formattedAddress }}</strong>
         <span>
-          {{ getLocationPrecisionLabel(builtLocation.precision) }}
+          {{ $tx(getLocationPrecisionLabel(builtLocation.precision)) }}
         </span>
       </div>
     </div>
 
     <p v-if="errorMessage" class="lp-error" role="alert">
       <v-icon icon="mdi-alert-outline" size="15" aria-hidden="true" />
-      {{ errorMessage }}
+      {{ $tx(errorMessage) }}
     </p>
 
     <div v-if="showMap" class="lp-map-wrap">
       <p class="lp-map-hint">
-        Click anywhere on the map to set or refine your location pin. Panning or zooming never moves your pin.
+        {{ $tx('Click anywhere on the map to set or refine your location pin. Panning or zooming never moves your pin.') }}
       </p>
       <DeliveryRouteMap
         :destination="{}"

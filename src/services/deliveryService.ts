@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { isInPhilippines } from "@/utils/philippineBounds";
 import type { FulfillmentOrder } from "@/services/ordersService";
 
 export type DeliveryDestination = {
@@ -79,7 +80,12 @@ export const reverseGeocode = async (latitude: number, longitude: number) => {
 export const geocodeAddress = async (query: string) => {
   const { data, error } = await supabase.functions.invoke("geocode-address", { body: { query } });
   if (error) throw error;
-  return data as GeocodedPoint;
+  const point = data as GeocodedPoint;
+  // The lookup searches worldwide, so free text such as a landmark can match abroad.
+  if (!isInPhilippines(point?.latitude, point?.longitude)) {
+    throw new Error("No matching address was found in the Philippines.");
+  }
+  return point;
 };
 
 export const confirmDeliveryCheckout = (

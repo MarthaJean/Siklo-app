@@ -97,7 +97,7 @@ onUnmounted(() => { map?.remove(); map = null; layer = null; });
     ref="mapContainer"
     class="delivery-route-map"
     role="group"
-    :aria-label="props.selectable ? 'Click the map to set your exact dispatch point' : 'Privacy-safe delivery route map'"
+    :aria-label="props.selectable ? $tx('Click the map to set your exact dispatch point') : $tx('Privacy-safe delivery route map')"
   />
 </template>
 

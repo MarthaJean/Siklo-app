@@ -1,3 +1,5 @@
+import type { ListingPublicLocality } from "@/utils/listingPickupLocation";
+
 export type RecommendationItem = {
   id: string;
   listingId?: number;
@@ -18,6 +20,7 @@ export type RecommendationItem = {
   availableQuantity?: number | null;
   measurementUnit?: string | null;
   locality?: string | null;
+  pickupDetails?: ListingPublicLocality | null;
   originLatitude?: number | null;
   originLongitude?: number | null;
   approximateDistanceKm?: number | null;

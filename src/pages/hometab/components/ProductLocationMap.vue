@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useAuthUserStore } from "@/stores/authUser";
+import { useI18n } from "@/stores/locale";
 import {
   fetchProductRoutePreview,
   type ProductRouteResult,
@@ -40,6 +41,7 @@ const emit = defineEmits<{
 }>();
 
 const authStore = useAuthUserStore();
+const { t, distanceText } = useI18n();
 const mapContainer = ref<HTMLDivElement | null>(null);
 const routeLoading = ref(false);
 const routeResult = ref<ProductRouteResult | null>(null);
@@ -320,8 +322,8 @@ onUnmounted(() => {
   <section class="plm-section" aria-labelledby="product-location-heading">
     <div class="plm-header">
       <div>
-        <p class="plm-kicker">LOCATION AND DISTANCE</p>
-        <h3 id="product-location-heading">Proximity &amp; route preview</h3>
+        <p class="plm-kicker">{{ t("marketplace.locationAndDistance").toUpperCase() }}</p>
+        <h3 id="product-location-heading">{{ t("marketplace.routePreviewTitle") }}</h3>
       </div>
       <v-btn
         v-if="shouldRenderMap"
@@ -332,14 +334,14 @@ onUnmounted(() => {
         class="plm-recenter"
         @click="fitMapToContent"
       >
-        Fit route
+        {{ t("marketplace.fitRoute") }}
       </v-btn>
     </div>
 
     <div v-if="!hasOriginPoint" class="plm-empty" role="status">
       <v-icon icon="mdi-map-marker-off-outline" size="20" aria-hidden="true" />
       <p>
-        Public pickup locality has not been shared for this listing yet. Distance and map preview are unavailable; message the supplier to coordinate pickup or delivery.
+        {{ $tx('Public pickup locality has not been shared for this listing yet. Distance and map preview are unavailable; message the supplier to coordinate pickup or delivery.') }}
       </p>
     </div>
 
@@ -348,49 +350,49 @@ onUnmounted(() => {
         <template v-if="hasBuyerPoint">
           <div v-if="routedInfo" class="plm-metric-grid">
             <div class="plm-metric-card plm-metric-card--primary">
-              <span>Estimated road distance</span>
+              <span>{{ t("marketplace.estimatedRoadDistance") }}</span>
               <strong>{{ routedInfo.distanceKm.toFixed(1) }} km</strong>
-              <small>Driving route preview</small>
+              <small>{{ t("marketplace.drivingRoutePreview") }}</small>
             </div>
             <div class="plm-metric-card">
-              <span>Estimated travel time</span>
+              <span>{{ t("marketplace.estimatedTravelTime") }}</span>
               <strong>{{ formatTravelDuration(routedInfo.durationMinutes) }}</strong>
-              <small>Standard road estimate</small>
+              <small>{{ t("marketplace.standardRoadEstimate") }}</small>
             </div>
             <div class="plm-metric-card">
-              <span>Route endpoints</span>
-              <strong>{{ locality || "Public pickup area" }}</strong>
-              <small>To {{ buyerLabel }}</small>
+              <span>{{ t("marketplace.routeEndpoints") }}</span>
+              <strong>{{ locality || t("marketplace.pickupAreaHeading") }}</strong>
+              <small>{{ t("marketplace.toDestination", { destination: buyerLabel }) }}</small>
             </div>
           </div>
 
           <div v-else class="plm-metric-grid">
             <div class="plm-metric-card plm-metric-card--primary">
-              <span>Approximate distance</span>
-              <strong>{{ formatApproximateDistance(straightLineKm) || "Unavailable" }}</strong>
+              <span>{{ t("marketplace.approximateDistanceHeading") }}</span>
+              <strong>{{ distanceText(straightLineKm) || t("common.notAvailable") }}</strong>
               <small v-if="routeLoading" class="plm-loading-inline">
                 <v-progress-circular indeterminate size="11" width="2" aria-hidden="true" />
-                Checking road route…
+                {{ t("marketplace.checkingRoadRoute") }}
               </small>
-              <small v-else>Straight-line geographical distance</small>
+              <small v-else>{{ t("marketplace.straightLineFallback") }}</small>
             </div>
             <div class="plm-metric-card">
-              <span>Pickup area</span>
-              <strong>{{ locality || "Public pickup area" }}</strong>
-              <small>To {{ buyerLabel }}</small>
+              <span>{{ t("marketplace.pickupAreaHeading") }}</span>
+              <strong>{{ locality || t("marketplace.pickupAreaHeading") }}</strong>
+              <small>{{ t("marketplace.toDestination", { destination: buyerLabel }) }}</small>
             </div>
           </div>
 
           <p v-if="!routeLoading && fallbackReason" class="plm-fallback-note" role="status">
             <v-icon icon="mdi-information-outline" size="15" aria-hidden="true" />
-            {{ fallbackReason }}
+            {{ $tx(fallbackReason) }}
           </p>
         </template>
 
         <div v-else class="plm-no-buyer-location">
           <div>
-            <strong>Pickup area: {{ locality }}</strong>
-            <p>Set your saved location to see how far this seller is and preview the driving route.</p>
+            <strong>{{ $tx('Pickup area:') }} {{ locality }}</strong>
+            <p>{{ $tx('Set your saved location to see how far this seller is and preview the driving route.') }}</p>
           </div>
           <v-btn
             color="primary"
@@ -399,7 +401,7 @@ onUnmounted(() => {
             prepend-icon="mdi-map-marker-plus-outline"
             @click="emit('set-location')"
           >
-            Set My Location
+            {{ $tx('Set My Location') }}
           </v-btn>
         </div>
       </div>
@@ -408,30 +410,30 @@ onUnmounted(() => {
         ref="mapContainer"
         class="plm-map"
         role="region"
-        aria-label="Interactive product proximity and route preview map"
+        :aria-label="$tx('Interactive product proximity and route preview map')"
       />
 
       <div class="plm-legend">
         <span class="plm-legend-item">
           <span class="plm-dot plm-dot--seller" aria-hidden="true" />
-          Seller pickup area ({{ locality }})
+          {{ $tx('Seller pickup area (') }}{{ locality }})
         </span>
         <span v-if="hasBuyerPoint" class="plm-legend-item">
           <span class="plm-dot plm-dot--buyer" aria-hidden="true" />
-          Your saved location ({{ buyerLabel }})
+          {{ $tx('Your saved location (') }}{{ buyerLabel }})
         </span>
         <span v-if="routedInfo" class="plm-legend-item">
           <span class="plm-line plm-line--route" aria-hidden="true" />
-          Driving route preview
+          {{ $tx('Driving route preview') }}
         </span>
         <span v-else-if="hasBuyerPoint" class="plm-legend-item">
           <span class="plm-line plm-line--approx" aria-hidden="true" />
-          Approximate proximity
+          {{ $tx('Approximate proximity') }}
         </span>
       </div>
 
       <p class="plm-privacy-note">
-        Map markers show the Seller's public pickup locality and your private reference point. Exact residential addresses and private dispatch coordinates are never disclosed publicly.
+        {{ $tx('Map markers show the Seller\'s public pickup locality and your private reference point. Exact residential addresses and private dispatch coordinates are never disclosed publicly.') }}
       </p>
     </template>
   </section>

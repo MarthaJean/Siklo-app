@@ -3,7 +3,7 @@
     <div class="auth-inputs register-inputs">
       <v-text-field
         v-model="registerForm.username"
-        label="Username"
+        :label="$tx('Username')"
         autocomplete="username"
         name="username"
         :spellcheck="false"
@@ -12,15 +12,15 @@
         variant="outlined"
         density="comfortable"
         :rules="[requiredValidator, usernameValidator]"
-        :error-messages="errors.username"
+        :error-messages="$tx(errors.username)"
         prepend-inner-icon="mdi-account"
-        hint="3 to 20 letters, digits, dots, hyphens or underscores."
+        :hint="$tx('3 to 20 letters, digits, dots, hyphens or underscores.')"
         persistent-hint
       />
 
       <v-text-field
         v-model="registerForm.email"
-        label="Email"
+        :label="$tx('Email')"
         type="email"
         autocomplete="email"
         name="email"
@@ -30,12 +30,12 @@
         variant="outlined"
         density="comfortable"
         :rules="[requiredValidator, emailValidator]"
-        :error-messages="errors.email"
+        :error-messages="$tx(errors.email)"
         prepend-inner-icon="mdi-email"
       />
 
       <fieldset class="user-type-field">
-        <legend>Choose your account type</legend>
+        <legend>{{ $tx('Choose your account type') }}</legend>
         <div class="user-type-grid">
           <label
             v-for="option in userTypeOptions"
@@ -54,8 +54,8 @@
               {{ option.icon }}
             </v-icon>
             <span class="user-type-copy">
-              <strong>{{ option.label }}</strong>
-              <span :id="`${option.value}-description`">{{ option.description }}</span>
+              <strong>{{ $tx(option.label) }}</strong>
+              <span :id="`${option.value}-description`">{{ $tx(option.description) }}</span>
             </span>
             <v-icon
               v-if="registerForm.userType === option.value"
@@ -67,7 +67,7 @@
             </v-icon>
           </label>
         </div>
-        <p v-if="errors.userType" class="user-type-error">{{ errors.userType }}</p>
+        <p v-if="errors.userType" class="user-type-error">{{ $tx(errors.userType) }}</p>
       </fieldset>
 
       <LocationPicker
@@ -82,7 +82,7 @@
 
       <v-text-field
         v-model="registerForm.password"
-        label="Password"
+        :label="$tx('Password')"
         :type="showPassword ? 'text' : 'password'"
         autocomplete="new-password"
         name="password"
@@ -90,16 +90,16 @@
         variant="outlined"
         density="comfortable"
         :rules="[requiredValidator, passwordValidator]"
-        :error-messages="errors.password"
+        :error-messages="$tx(errors.password)"
         prepend-inner-icon="mdi-lock"
-        hint="8+ characters with uppercase, lowercase, a number and a symbol (! @ # $ % &amp; * ( ))."
+        :hint="$tx('8+ characters with uppercase, lowercase, a number and a symbol (! @ # $ % &amp; * ( )).')"
         persistent-hint
       >
         <template #append-inner>
           <button
             type="button"
             class="password-toggle"
-            :aria-label="showPassword ? 'Hide password' : 'Show password'"
+            :aria-label="showPassword ? $tx('Hide password') : $tx('Show password')"
             :aria-pressed="showPassword"
             @click="showPassword = !showPassword"
           >
@@ -110,7 +110,7 @@
 
       <v-text-field
         v-model="registerForm.confirmPassword"
-        label="Confirm Password"
+        :label="$tx('Confirm Password')"
         :type="showConfirmPassword ? 'text' : 'password'"
         autocomplete="new-password"
         name="confirmPassword"
@@ -121,14 +121,14 @@
           requiredValidator,
           (v) => confirmedValidator(v, registerForm.password),
         ]"
-        :error-messages="errors.confirmPassword"
+        :error-messages="$tx(errors.confirmPassword)"
         prepend-inner-icon="mdi-shield-check"
       >
         <template #append-inner>
           <button
             type="button"
             class="password-toggle"
-            :aria-label="showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'"
+            :aria-label="showConfirmPassword ? $tx('Hide confirmation password') : $tx('Show confirmation password')"
             :aria-pressed="showConfirmPassword"
             @click="showConfirmPassword = !showConfirmPassword"
           >
@@ -145,11 +145,11 @@
       :loading="isLoading"
       :disabled="!canSubmit || isLoading"
     >
-      Create account
+      {{ $tx('Create account') }}
     </v-btn>
     <p class="auth-switch">
-      Already have an account?
-      <button type="button" @click="$emit('switch-to-login')">Sign in</button>
+      {{ $tx('Already have an account?') }}
+      <button type="button" @click="$emit('switch-to-login')">{{ $tx('Sign in') }}</button>
     </p>
   </v-form>
 </template>

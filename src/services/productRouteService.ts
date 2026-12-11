@@ -150,13 +150,23 @@ export const fetchProductRoutePreview = async (params: {
         : [];
 
       const expectedNormalized = normalizeLabel(originLabel);
-      const matchingPreview =
-        previews.find(
-          (preview) =>
-            preview.seller_id === sellerId &&
-            (!expectedNormalized ||
-              normalizeLabel(preview.origin_label) === expectedNormalized),
-        ) ?? null;
+      // A preview is valid for this product only if it starts from the same
+      // pickup origin the Buyer is viewing: either the labels agree, or (for a
+      // listing-specific request) the routed origin lies within 5 km of the
+      // listing origin shown on the map. Never accept a different origin.
+      const originMatches = (preview: RoutePreview) => {
+        if (preview.seller_id !== sellerId) return false;
+        if (!expectedNormalized) return true;
+        if (normalizeLabel(preview.origin_label) === expectedNormalized) return true;
+        if (!listingId) return false;
+        if (!isValidCoordinatePair(preview.origin_latitude, preview.origin_longitude)) return false;
+        const offsetKm = haversineDistanceKm(
+          { latitude: preview.origin_latitude, longitude: preview.origin_longitude },
+          originPoint,
+        );
+        return offsetKm !== null && offsetKm <= 5;
+      };
+      const matchingPreview = previews.find(originMatches) ?? null;
 
       if (
         !matchingPreview ||

@@ -51,7 +51,7 @@ onMounted(async () => {
         <v-btn
           icon="mdi-menu"
           variant="text"
-          aria-label="Open navigation menu"
+          :aria-label="$tx('Open navigation menu')"
           @click="toggleDrawer"
         />
       </template>
@@ -59,13 +59,13 @@ onMounted(async () => {
       <div class="d-flex align-center ms-1">
         <v-img
           src="/assets/siklo-wordmark.png"
-          alt="Siklo logo"
+          :alt="$tx('Siklo logo')"
           width="72"
           height="32"
           contain
         />
         <span class="text-subtitle-2 font-weight-semibold ms-2">
-          Siklo Marketplace
+          {{ $tx('Siklo Marketplace') }}
         </span>
       </div>
 
@@ -81,7 +81,7 @@ onMounted(async () => {
     </v-main>
 
     <v-footer v-if="(isBuyer && !isBuyerHome && !isChat) || (isSeller && !isChat) || isAdmin" app color="surface" :class="isSeller ? 'seller-footer' : 'buyer-footer'">
-      <span>Siklo · Turning farm waste into value</span>
+      <span>{{ $tx('Siklo · Turning farm waste into value') }}</span>
     </v-footer>
     <OuterFooter v-else-if="data?.ui?.footerComponent === '1' && !isBuyerHome && !isChat" :config="data?.ui" />
     <v-footer

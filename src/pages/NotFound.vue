@@ -57,7 +57,7 @@ onMounted(async () => {
       size="64"
       color="primary"
     />
-    <div class="text-h6 ml-4">Loading theme...</div>
+    <div class="text-h6 ml-4">{{ $tx('Loading theme...') }}</div>
   </v-overlay>
 
   <!-- Theme Error State -->
@@ -68,8 +68,8 @@ onMounted(async () => {
     closable
     @click:close="themeError = null"
   >
-    <v-alert-title>Theme Loading Error</v-alert-title>
-    {{ themeError }}
+    <v-alert-title>{{ $tx('Theme Loading Error') }}</v-alert-title>
+    {{ $tx(themeError) }}
   </v-alert>
 
   <!-- Main Content -->
@@ -94,13 +94,12 @@ onMounted(async () => {
 
             <!-- Error Title -->
             <div class="text-h4 font-weight-light mb-4 text-primary">
-              Page Not Found
+              {{ $tx('Page Not Found') }}
             </div>
 
             <!-- Error Description -->
             <div class="text-body-1 text-medium-emphasis mb-6">
-              Oops! The page you're looking for doesn't exist. It might have been moved,
-              deleted, or you entered the wrong URL.
+              {{ $tx('Oops! The page you\'re looking for doesn\'t exist. It might have been moved, deleted, or you entered the wrong URL.') }}
             </div>
 
             <!-- Helpful Suggestions -->
@@ -110,12 +109,12 @@ onMounted(async () => {
               class="mb-6 text-left"
               icon="mdi-lightbulb-outline"
             >
-              <v-alert-title class="text-h6">What you can do:</v-alert-title>
+              <v-alert-title class="text-h6">{{ $tx('What you can do:') }}</v-alert-title>
               <ul class="mt-2">
-                <li>Check the URL for any typos</li>
-                <li>Go back to the previous page</li>
-                <li>Visit our homepage to start fresh</li>
-                <li>Use the navigation menu to find what you need</li>
+                <li>{{ $tx('Check the URL for any typos') }}</li>
+                <li>{{ $tx('Go back to the previous page') }}</li>
+                <li>{{ $tx('Visit our homepage to start fresh') }}</li>
+                <li>{{ $tx('Use the navigation menu to find what you need') }}</li>
               </ul>
             </v-alert>
 
@@ -129,7 +128,7 @@ onMounted(async () => {
                   prepend-icon="mdi-home"
                   @click="navigateHome"
                 >
-                  Go Home
+                  {{ $tx('Go Home') }}
                 </v-btn>
               </v-col>
               <v-col cols="auto" class="mx-2">
@@ -140,14 +139,14 @@ onMounted(async () => {
                   prepend-icon="mdi-arrow-left"
                   @click="goBack"
                 >
-                  Go Back
+                  {{ $tx('Go Back') }}
                 </v-btn>
               </v-col>
             </v-row>
 
             <!-- Additional Help -->
             <div class="text-caption text-medium-emphasis">
-              Need help? Contact our support team.
+              {{ $tx('Need help? Contact our support team.') }}
             </div>
           </v-card-text>
         </v-container>

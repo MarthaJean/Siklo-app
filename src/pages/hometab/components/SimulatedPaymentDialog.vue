@@ -105,56 +105,56 @@ onUnmounted(() => { if (ticker) clearInterval(ticker); });
   <v-dialog v-model="open" max-width="480" persistent>
     <v-card class="sim-pay-card" variant="flat">
       <div class="sim-pay-header">
-        <div><span class="sim-kicker">SIKLO / SECURE CHECKOUT</span><h2>{{ isCod ? "COD down payment" : "E-Wallet QR payment" }}</h2></div>
-        <v-btn icon="mdi-close" variant="text" size="small" :disabled="paying" aria-label="Return to checkout" @click="close" />
+        <div><span class="sim-kicker">{{ $tx('SIKLO / SECURE CHECKOUT') }}</span><h2>{{ isCod ? $tx('COD down payment') : $tx('E-Wallet QR payment') }}</h2></div>
+        <v-btn icon="mdi-close" variant="text" size="small" :disabled="paying" :aria-label="$tx('Return to checkout')" @click="close" />
       </div>
 
       <v-card-text class="px-5 pb-2 text-center">
         <div class="text-caption text-medium-emphasis mb-1">
-          {{ isCod ? "Required 20% down payment" : "Full order payment" }}
+          {{ isCod ? $tx('Required 20% down payment') : $tx('Full order payment') }}
         </div>
         <div class="text-h4 font-weight-bold sim-pay-amount mb-3">
           {{ formatPricePhp(requiredAmount) }}
         </div>
 
         <div class="sim-qr-frame mx-auto mb-3">
-          <v-img v-if="qrDataUrl" :src="qrDataUrl" alt="Simulated payment QR code" width="256" height="256" class="mx-auto" />
-          <div v-else class="d-flex align-center justify-center" style="height: 256px" role="status" aria-label="Preparing simulated QR code">
+          <v-img v-if="qrDataUrl" :src="qrDataUrl" :alt="$tx('Simulated payment QR code')" width="256" height="256" class="mx-auto" />
+          <div v-else class="d-flex align-center justify-center" style="height: 256px" role="status" :aria-label="$tx('Preparing simulated QR code')">
             <v-progress-circular indeterminate size="24" width="2" color="primary" />
           </div>
           <div v-if="expired" class="sim-qr-overlay d-flex flex-column align-center justify-center">
             <v-icon icon="mdi-clock-alert-outline" size="30" color="error" class="mb-1" />
-            <span class="text-body-2 font-weight-medium">Reference expired</span>
+            <span class="text-body-2 font-weight-medium">{{ $tx('Reference expired') }}</span>
           </div>
         </div>
 
-        <p class="sim-instructions">Review the amount and reference, then use the button below to record a simulated payment. The QR code does not transfer money.</p>
-        <div class="text-caption text-medium-emphasis mb-1">Payment reference</div>
+        <p class="sim-instructions">{{ $tx('Review the amount and reference, then use the button below to record a simulated payment. The QR code does not transfer money.') }}</p>
+        <div class="text-caption text-medium-emphasis mb-1">{{ $tx('Payment reference') }}</div>
         <div class="text-body-2 font-weight-bold sim-pay-reference mb-2">
           {{ session?.payment_reference }}
         </div>
         <div class="text-caption mb-3" :class="expired ? 'text-error' : 'text-medium-emphasis'">
           <v-icon icon="mdi-clock-outline" size="14" class="me-1" />
-          {{ expired ? "Expired — return to checkout to start again" : `Expires in ${countdownLabel}` }}
+          {{ expired ? $tx('Expired — return to checkout to start again') : $tx('Expires in {time}', { time: countdownLabel }) }}
         </div>
 
         <template v-if="isCod">
           <v-divider class="mb-2" />
           <div class="d-flex justify-space-between text-body-2">
-            <span class="text-medium-emphasis">Order total</span>
+            <span class="text-medium-emphasis">{{ $tx('Order total') }}</span>
             <span class="font-weight-medium">{{ formatPricePhp(totalAmount) }}</span>
           </div>
           <div class="d-flex justify-space-between text-body-2 mb-2">
-            <span class="text-medium-emphasis">Balance upon delivery / pickup</span>
+            <span class="text-medium-emphasis">{{ $tx('Balance upon delivery / pickup') }}</span>
             <span class="font-weight-medium">{{ formatPricePhp(balanceAmount) }}</span>
           </div>
         </template>
 
         <v-alert type="info" variant="tonal" density="compact" class="text-start mb-2">
-          Simulation only. No real money will be transferred.
+          {{ $tx('Simulation only. No real money will be transferred.') }}
         </v-alert>
         <v-alert v-if="payError" type="error" variant="tonal" density="compact" class="text-start mb-2">
-          {{ payError }}
+          {{ $tx(payError) }}
         </v-alert>
       </v-card-text>
 
@@ -168,10 +168,10 @@ onUnmounted(() => { if (ticker) clearInterval(ticker); });
           :disabled="expired || !session"
           @click="simulatePayment"
         >
-          {{ paying ? "Recording simulation…" : "Simulate Payment" }}
+          {{ paying ? $tx('Recording simulation…') : $tx('Simulate Payment') }}
         </v-btn>
         <v-btn block variant="text" :disabled="paying" @click="close">
-          Return to Checkout
+          {{ $tx('Return to Checkout') }}
         </v-btn>
       </v-card-actions>
     </v-card>

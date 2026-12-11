@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tx } from "@/stores/locale";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useToast } from "vue-toastification";
 import { supabase } from "@/lib/supabase";
@@ -489,7 +490,7 @@ const applySavedAccountLocation = async () => {
   await setAddressFromGeocoder(saved.cityName, saved.provinceName, saved.barangayName || saved.cityName);
   applyPoint({ latitude: saved.latitude, longitude: saved.longitude }, "address");
   setLocationMessage(
-    `Loaded from your registered account location (${saved.formattedAddress}). Click the map to refine the exact dispatch point before saving.`,
+    tx("Loaded from your registered account location ({address}). Click the map to refine the exact dispatch point before saving.", { address: saved.formattedAddress }),
     "info",
   );
 };
@@ -503,55 +504,55 @@ onMounted(() => void load());
       <div>
         <div class="d-flex align-center ga-2 mb-1">
           <v-icon icon="mdi-truck-delivery-outline" size="20" color="primary" />
-          <h2 id="delivery-settings-heading" class="text-h6 font-weight-bold">Delivery settings</h2>
+          <h2 id="delivery-settings-heading" class="text-h6 font-weight-bold">{{ $tx('Delivery settings') }}</h2>
         </div>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Configure options buyers can request. Exact fees are always calculated at checkout.
+          {{ $tx('Configure options buyers can request. Exact fees are always calculated at checkout.') }}
         </p>
       </div>
       <v-chip color="secondary" variant="tonal" prepend-icon="mdi-shield-lock-outline">
-        Private dispatch details
+        {{ $tx('Private dispatch details') }}
       </v-chip>
     </div>
 
     <v-skeleton-loader v-if="loading" type="article, actions" />
     <template v-else>
       <v-alert v-if="loadError" type="error" variant="tonal" density="compact" class="mb-4">
-        {{ loadError }}
+        {{ $tx(loadError) }}
       </v-alert>
 
       <v-form @submit.prevent="save">
         <div class="settings-group mb-5">
-          <div class="text-subtitle-2 font-weight-bold mb-2">Fulfillment options</div>
+          <div class="text-subtitle-2 font-weight-bold mb-2">{{ $tx('Fulfillment options') }}</div>
           <v-row dense>
             <v-col cols="12" sm="6">
               <v-switch v-model="form.seller_delivery_enabled" color="primary" hide-details inset>
-                <template #label><span class="d-flex align-center ga-2"><v-icon icon="mdi-truck-outline" size="20" />Seller-owned delivery</span></template>
+                <template #label><span class="d-flex align-center ga-2"><v-icon icon="mdi-truck-outline" size="20" />{{ $tx('Seller-owned delivery') }}</span></template>
               </v-switch>
             </v-col>
             <v-col cols="12" sm="6">
               <v-switch v-model="form.buyer_pickup_enabled" color="primary" hide-details inset>
-                <template #label><span class="d-flex align-center ga-2"><v-icon icon="mdi-map-marker-outline" size="20" />Buyer pickup</span></template>
+                <template #label><span class="d-flex align-center ga-2"><v-icon icon="mdi-map-marker-outline" size="20" />{{ $tx('Buyer pickup') }}</span></template>
               </v-switch>
             </v-col>
           </v-row>
         </div>
 
         <div v-if="form.seller_delivery_enabled" class="settings-group mb-5">
-          <div class="text-subtitle-2 font-weight-bold mb-2">Vehicle and pricing</div>
+          <div class="text-subtitle-2 font-weight-bold mb-2">{{ $tx('Vehicle and pricing') }}</div>
           <v-row dense>
-            <v-col cols="12" md="4"><v-select v-model="form.vehicle_type" :items="vehicleOptions" label="Vehicle type" prepend-inner-icon="mdi-truck-outline" variant="outlined" density="comfortable" /></v-col>
-            <v-col cols="12" md="4"><v-text-field v-model.number="form.capacity_kg" label="Capacity (kg)" type="number" min="0.01" step="0.01" prepend-inner-icon="mdi-weight-kilogram" variant="outlined" density="comfortable" /></v-col>
-            <v-col cols="12" md="4"><v-text-field v-model.number="form.max_distance_km" label="Maximum distance (km)" type="number" min="0.01" step="0.01" prepend-inner-icon="mdi-routes" variant="outlined" density="comfortable" /></v-col>
-            <v-col cols="12" md="6"><v-text-field v-model.number="form.base_fee" label="Base transportation fee" type="number" min="0" step="0.01" prefix="₱" prepend-inner-icon="mdi-receipt-text-outline" variant="outlined" density="comfortable" /></v-col>
-            <v-col cols="12" md="6"><v-text-field v-model.number="form.rate_per_km" label="Rate per kilometer" type="number" min="0" step="0.01" prefix="₱" prepend-inner-icon="mdi-calculator-variant-outline" variant="outlined" density="comfortable" /></v-col>
+            <v-col cols="12" md="4"><v-select v-model="form.vehicle_type" :items="vehicleOptions" :item-title="(o) => $tx(o.title)" :label="$tx('Vehicle type')" prepend-inner-icon="mdi-truck-outline" variant="outlined" density="comfortable" /></v-col>
+            <v-col cols="12" md="4"><v-text-field v-model.number="form.capacity_kg" :label="$tx('Capacity (kg)')" type="number" min="0.01" step="0.01" prepend-inner-icon="mdi-weight-kilogram" variant="outlined" density="comfortable" /></v-col>
+            <v-col cols="12" md="4"><v-text-field v-model.number="form.max_distance_km" :label="$tx('Maximum distance (km)')" type="number" min="0.01" step="0.01" prepend-inner-icon="mdi-routes" variant="outlined" density="comfortable" /></v-col>
+            <v-col cols="12" md="6"><v-text-field v-model.number="form.base_fee" :label="$tx('Base transportation fee')" type="number" min="0" step="0.01" prefix="₱" prepend-inner-icon="mdi-receipt-text-outline" variant="outlined" density="comfortable" /></v-col>
+            <v-col cols="12" md="6"><v-text-field v-model.number="form.rate_per_km" :label="$tx('Rate per kilometer')" type="number" min="0" step="0.01" prefix="₱" prepend-inner-icon="mdi-calculator-variant-outline" variant="outlined" density="comfortable" /></v-col>
           </v-row>
         </div>
 
         <div class="settings-group mb-5">
-          <div class="d-flex align-center ga-2 mb-1"><v-icon icon="mdi-map-marker-outline" size="20" /><div class="text-subtitle-2 font-weight-bold">Private dispatch location</div></div>
+          <div class="d-flex align-center ga-2 mb-1"><v-icon icon="mdi-map-marker-outline" size="20" /><div class="text-subtitle-2 font-weight-bold">{{ $tx('Private dispatch location') }}</div></div>
           <p class="text-caption text-medium-emphasis mb-3">
-            Used only for server-side route quotes. Coordinates are resolved internally and never shown on public listings.
+            {{ $tx('Used only for server-side route quotes. Coordinates are resolved internally and never shown on public listings.') }}
           </p>
 
           <div class="d-flex flex-wrap ga-2 mb-3">
@@ -562,7 +563,7 @@ onMounted(() => void load());
               :loading="resolvingLocation"
               @click="useCurrentLocation"
             >
-              Use My Current Location
+              {{ $tx('Use My Current Location') }}
             </v-btn>
             <v-btn
               variant="text"
@@ -572,7 +573,7 @@ onMounted(() => void load());
               :disabled="!cityCode && !dispatch.locality"
               @click="useAddressPoint"
             >
-              Find point from address
+              {{ $tx('Find point from address') }}
             </v-btn>
             <v-btn
               v-if="authStore.savedLocation"
@@ -582,12 +583,12 @@ onMounted(() => void load());
               :disabled="resolvingLocation"
               @click="applySavedAccountLocation"
             >
-              Use registered location
+              {{ $tx('Use registered location') }}
             </v-btn>
           </div>
 
           <v-alert v-if="locationMessage" :type="locationTone" variant="tonal" density="compact" class="mb-4">
-            {{ locationMessage }}
+            {{ $tx(locationMessage) }}
           </v-alert>
 
           <v-row dense>
@@ -597,7 +598,7 @@ onMounted(() => void load());
                 :items="provinces"
                 item-title="name"
                 item-value="code"
-                label="Province"
+                :label="$tx('Province')"
                 prepend-inner-icon="mdi-map-outline"
                 variant="outlined"
                 density="comfortable"
@@ -610,7 +611,7 @@ onMounted(() => void load());
                 :items="cities"
                 item-title="name"
                 item-value="code"
-                label="City or municipality"
+                :label="$tx('City or municipality')"
                 prepend-inner-icon="mdi-city-variant-outline"
                 variant="outlined"
                 density="comfortable"
@@ -624,7 +625,7 @@ onMounted(() => void load());
                 :items="barangays"
                 item-title="name"
                 item-value="code"
-                label="Barangay"
+                :label="$tx('Barangay')"
                 prepend-inner-icon="mdi-home-map-marker"
                 variant="outlined"
                 density="comfortable"
@@ -635,12 +636,12 @@ onMounted(() => void load());
             <v-col cols="12">
               <v-text-field
                 v-model="dispatch.landmark"
-                label="Specific landmark"
+                :label="$tx('Specific landmark')"
                 prepend-inner-icon="mdi-sign-direction"
                 variant="outlined"
                 density="comfortable"
-                placeholder="Building, store name, or nearby landmark"
-                hint="Used to refine address lookup only; it is not saved with your dispatch location."
+                :placeholder="$tx('Building, store name, or nearby landmark')"
+                :hint="$tx('Used to refine address lookup only; it is not saved with your dispatch location.')"
                 persistent-hint
                 @blur="dispatchChanged = true"
               />
@@ -649,7 +650,7 @@ onMounted(() => void load());
 
           <div class="mt-3">
             <p class="text-caption text-medium-emphasis mb-2">
-              Click the map to set the exact dispatch point. Panning or zooming never changes it; only a new map click or Use My Current Location does.
+              {{ $tx('Click the map to set the exact dispatch point. Panning or zooming never changes it; only a new map click or Use My Current Location does.') }}
             </p>
             <DeliveryRouteMap
               :destination="{}"
@@ -661,25 +662,25 @@ onMounted(() => void load());
         </div>
 
         <v-alert v-if="validationError" type="warning" variant="tonal" density="compact" class="mb-3">
-          {{ validationError }}
+          {{ $tx(validationError) }}
         </v-alert>
         <v-alert v-if="saveError" type="error" variant="tonal" density="compact" class="mb-3">
-          {{ saveError }}
+          {{ $tx(saveError) }}
         </v-alert>
 
-        <div class="d-flex justify-end"><v-btn type="submit" color="primary" variant="elevated" :loading="saving" prepend-icon="mdi-check-circle-outline">Save delivery settings</v-btn></div>
+        <div class="d-flex justify-end"><v-btn type="submit" color="primary" variant="elevated" :loading="saving" prepend-icon="mdi-check-circle-outline">{{ $tx('Save delivery settings') }}</v-btn></div>
       </v-form>
     </template>
 
     <v-dialog v-model="addressPointDialog" max-width="460" persistent>
       <v-card class="address-confirmation">
-        <v-card-title class="text-h6">Confirm approximate point</v-card-title>
+        <v-card-title class="text-h6">{{ $tx('Confirm approximate point') }}</v-card-title>
         <v-card-text>
-          Address lookup found an approximate dispatch point. Confirm to use it, or cancel to keep your current point. No coordinates will be displayed publicly.
+          {{ $tx('Address lookup found an approximate dispatch point. Confirm to use it, or cancel to keep your current point. No coordinates will be displayed publicly.') }}
         </v-card-text>
         <v-card-actions class="justify-end flex-wrap ga-2">
-          <v-btn variant="outlined" color="primary" @click="cancelAddressPoint">Cancel</v-btn>
-          <v-btn color="primary" variant="flat" prepend-icon="mdi-map-marker-check-outline" @click="confirmAddressPoint">Use this point</v-btn>
+          <v-btn variant="outlined" color="primary" @click="cancelAddressPoint">{{ $tx('Cancel') }}</v-btn>
+          <v-btn color="primary" variant="flat" prepend-icon="mdi-map-marker-check-outline" @click="confirmAddressPoint">{{ $tx('Use this point') }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

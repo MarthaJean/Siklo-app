@@ -205,14 +205,14 @@ onUnmounted(() => {
     <div
       ref="mapContainer"
       class="marketplace-map"
-      aria-label="Interactive map of listings grouped by city or municipality and your saved location reference. Use the plus and minus buttons to zoom, and drag to pan."
+      :aria-label="$tx('Interactive map of listings grouped by city or municipality and your saved location reference. Use the plus and minus buttons to zoom, and drag to pan.')"
     />
     <div v-if="buyerLocation" class="map-legend" aria-hidden="true">
-      <span><i class="legend-dot legend-dot--seller" />Seller areas</span>
-      <span><i class="legend-dot legend-dot--buyer" />Your saved location</span>
+      <span><i class="legend-dot legend-dot--seller" />{{ $tx('Seller areas') }}</span>
+      <span><i class="legend-dot legend-dot--buyer" />{{ $tx('Your saved location') }}</span>
     </div>
     <div v-if="unmappedLocalities.length" class="unmapped-notice" role="status">
-      Map marker unavailable for {{ unmappedLocalities.join("; ") }}. Listings remain available in the results.
+      {{ $tx('Map marker unavailable for') }} {{ unmappedLocalities.join("; ") }}{{ $tx('. Listings remain available in the results.') }}
     </div>
   </div>
 </template>

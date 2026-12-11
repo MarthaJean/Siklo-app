@@ -9,6 +9,7 @@ import {
   sanitizeAccountLocation,
   type SavedAccountLocation,
 } from "@/utils/userLocation";
+import { useLocaleStore } from "@/stores/locale";
 import { clearProductRouteCache } from "@/services/productRouteService";
 interface UserData {
   id: string;
@@ -137,6 +138,7 @@ export const useAuthUserStore = defineStore("authUser", () => {
         full_name: user.user_metadata?.full_name,
         role_id: authenticatedRoleId ?? undefined,
       };
+      useLocaleStore().hydrateFromUserMetadata(user.user_metadata);
 
       return { user, roleId: authenticatedRoleId };
     } finally {

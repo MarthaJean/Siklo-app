@@ -9,9 +9,9 @@ import './adminWorkspace.css'
     <template #content>
       <main class="admin-page admin-settings-page">
         <header class="admin-heading">
-          <p class="admin-eyebrow">SIKLO / ADMINISTRATION</p>
-          <h1>Account settings</h1>
-          <p>Manage your profile and security.</p>
+          <p class="admin-eyebrow">{{ $tx('SIKLO / ADMINISTRATION') }}</p>
+          <h1>{{ $tx('Account settings') }}</h1>
+          <p>{{ $tx('Manage your profile and security.') }}</p>
         </header>
         <SettingsWidget seller-presentation />
       </main>

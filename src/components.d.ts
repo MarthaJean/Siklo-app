@@ -16,6 +16,8 @@ declare module 'vue' {
     InsideNavbar2: typeof import('./components/common/insideNavbar/InsideNavbar2.vue')['default']
     InsideNavbar3: typeof import('./components/common/insideNavbar/InsideNavbar3.vue')['default']
     InsideNavbar4: typeof import('./components/common/insideNavbar/InsideNavbar4.vue')['default']
+    LanguageSelector: typeof import('./components/common/LanguageSelector.vue')['default']
+    ListingLocationEditor: typeof import('./components/location/ListingLocationEditor.vue')['default']
     LocationPicker: typeof import('./components/location/LocationPicker.vue')['default']
     LoginForm: typeof import('./components/auth/LoginForm.vue')['default']
     MarketplaceLocationBar: typeof import('./components/location/MarketplaceLocationBar.vue')['default']
@@ -27,11 +29,14 @@ declare module 'vue' {
     OuterNavbar2: typeof import('./components/common/outerNavbars/OuterNavbar2.vue')['default']
     OuterNavbar3: typeof import('./components/common/outerNavbars/OuterNavbar3.vue')['default']
     OuterNavbar4: typeof import('./components/common/outerNavbars/OuterNavbar4.vue')['default']
+    ProductRatingsSection: typeof import('./components/ratings/ProductRatingsSection.vue')['default']
+    RateProductDialog: typeof import('./components/ratings/RateProductDialog.vue')['default']
     RegisterForm: typeof import('./components/auth/RegisterForm.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SearchBar: typeof import('./components/ui/SearchBar.vue')['default']
     Sidebar: typeof import('./components/common/sideBar/Sidebar.vue')['default']
     SlugName: typeof import('./components/common/insideNavbar/SlugName.vue')['default']
+    UgcTranslateButton: typeof import('./components/common/UgcTranslateButton.vue')['default']
   }
 }

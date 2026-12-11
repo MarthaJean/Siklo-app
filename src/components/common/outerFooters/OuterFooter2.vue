@@ -18,16 +18,16 @@ const scrollTo = (id: string) => {
 <template>
   <footer class="footer">
     <div class="cta-banner" :class="{ 'cta-banner-dark': props.isDarkMode }">
-      <h2>Ready to turn waste into income?</h2>
+      <h2>{{ $tx('Ready to turn waste into income?') }}</h2>
       <button class="btn btn-primary" @click="router.push('/auth')">
-        Start Selling on Siklo &rarr;
+        {{ $tx('Start Selling on Siklo →') }}
       </button>
     </div>
     <div class="footer-content">
       <div class="footer-logo">
         <img
           src="/assets/siklo-wordmark.png"
-          alt="Siklo Logo"
+          :alt="$tx('Siklo Logo')"
           width="91"
           height="40"
           class="footer-logo-img"
@@ -37,17 +37,17 @@ const scrollTo = (id: string) => {
         />
       </div>
       <p class="footer-tagline">
-        Academic Excellence — Caraga State University
+        {{ $tx('Academic Excellence — Caraga State University') }}
       </p>
       <div class="footer-links">
-        <a href="#features" @click.prevent="scrollTo('features')">Features</a>
-        <a href="#impact" @click.prevent="scrollTo('impact')">Impact</a>
+        <a href="#features" @click.prevent="scrollTo('features')">{{ $tx('Features') }}</a>
+        <a href="#impact" @click.prevent="scrollTo('impact')">{{ $tx('Impact') }}</a>
         <a href="#how-it-works" @click.prevent="scrollTo('how-it-works')">
-          How It Works
+          {{ $tx('How It Works') }}
         </a>
       </div>
       <p class="copyright">
-        &copy; {{ new Date().getFullYear() }} Siklo Team. All rights reserved.
+        &copy; {{ new Date().getFullYear() }} {{ $tx('Siklo Team. All rights reserved.') }}
       </p>
     </div>
   </footer>

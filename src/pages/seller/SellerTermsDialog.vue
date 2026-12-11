@@ -112,14 +112,14 @@ const handleDecline = async () => {
         <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
           <span class="terms-badge">
             <v-icon icon="mdi-storefront-check-outline" size="16" start />
-            Seller Onboarding • {{ SELLER_TERMS_VERSION }}
+            {{ $tx('Seller Onboarding •') }} {{ SELLER_TERMS_VERSION }}
           </span>
         </div>
         <h2 id="seller-terms-title" class="seller-terms-title">
-          Siklo Marketplace — Seller Terms &amp; Conditions
+          {{ $tx('Siklo Marketplace — Seller Terms & Conditions') }}
         </h2>
         <p id="seller-terms-intro" class="seller-terms-subtitle mb-0">
-          Welcome to Siklo! Before creating listings, please review your responsibilities as a Seller.
+          {{ $tx('Welcome to Siklo! Before creating listings, please review your responsibilities as a Seller.') }}
         </p>
       </div>
 
@@ -134,10 +134,10 @@ const handleDecline = async () => {
           >
             <div class="terms-item-heading">
               <span class="terms-number">{{ section.number }}.</span>
-              <strong>{{ section.title }}</strong>
+              <strong>{{ $tx(section.title) }}</strong>
             </div>
             <p class="terms-item-body mb-0">
-              {{ section.body }}
+              {{ $tx(section.body) }}
             </p>
           </li>
         </ol>
@@ -149,7 +149,7 @@ const handleDecline = async () => {
           density="compact"
           class="mt-4"
         >
-          {{ storeError }}
+          {{ $tx(storeError) }}
         </v-alert>
       </v-card-text>
 
@@ -158,7 +158,7 @@ const handleDecline = async () => {
       <div class="seller-terms-footer">
         <div class="agreement-box">
           <div class="text-caption font-weight-bold text-uppercase agreement-label">
-            Agreement:
+            {{ $tx('Agreement:') }}
           </div>
           <label class="agreement-checkbox-row" for="seller-terms-checkbox">
             <input
@@ -169,7 +169,7 @@ const handleDecline = async () => {
               :disabled="submitting || declining"
             />
             <span class="agreement-copy">
-              I have read and agree to the Siklo Seller Terms &amp; Conditions.
+              {{ $tx('I have read and agree to the Siklo Seller Terms & Conditions.') }}
             </span>
           </label>
         </div>
@@ -183,7 +183,7 @@ const handleDecline = async () => {
             :disabled="submitting"
             @click="handleDecline"
           >
-            Not Now / Sign Out
+            {{ $tx('Not Now / Sign Out') }}
           </v-btn>
           <v-btn
             color="primary"
@@ -193,7 +193,7 @@ const handleDecline = async () => {
             :disabled="!agreed || submitting || declining"
             @click="handleAccept"
           >
-            Accept &amp; Continue
+            {{ $tx('Accept & Continue') }}
           </v-btn>
         </div>
       </div>

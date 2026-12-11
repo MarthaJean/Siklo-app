@@ -1,24 +1,24 @@
 <template>
   <v-menu v-model="open" attach="body" :location="settings.variant === 'row' ? 'right top' : 'bottom end'" :close-on-content-click="false" content-class="notification-overlay" max-width="400">
     <template #activator="{ props: menuProps }">
-      <v-btn v-bind="menuProps" :icon="settings.variant === 'icon'" :block="settings.variant === 'row'" class="notification-trigger" :class="{ 'notification-trigger-row': settings.variant === 'row' }" :aria-label="`Notifications, ${store.unreadCount} unread`" @click.stop>
+      <v-btn v-bind="menuProps" :icon="settings.variant === 'icon'" :block="settings.variant === 'row'" class="notification-trigger" :class="{ 'notification-trigger-row': settings.variant === 'row' }" :aria-label="$tx('Notifications, {count} unread', { count: store.unreadCount })" @click.stop>
         <v-badge :content="store.unreadCount" :model-value="store.unreadCount > 0" color="primary" overlapping>
           <v-icon icon="mdi-bell" />
         </v-badge>
-        <span v-if="settings.variant === 'row'" class="ms-3 text-body-2">Notifications</span>
+        <span v-if="settings.variant === 'row'" class="ms-3 text-body-2">{{ t("notifications.title") }}</span>
       </v-btn>
     </template>
-    <div class="notification-card" role="region" aria-label="Notifications">
+    <div class="notification-card" role="region" :aria-label="t('notifications.title')">
       <header class="notification-head">
-        <div><h2>Notifications</h2><p>{{ store.unreadCount }} unread</p></div>
-        <v-btn v-if="store.unreadCount > 0" variant="text" size="small" color="primary" :loading="markingAll" :disabled="markingAll" @click="markAll">Mark all read</v-btn>
-        <v-btn icon="mdi-close" size="small" variant="text" aria-label="Close notifications" @click="open = false" />
+        <div><h2>{{ t("notifications.title") }}</h2><p>{{ store.unreadCount }} {{ $tx('unread') }}</p></div>
+        <v-btn v-if="store.unreadCount > 0" variant="text" size="small" color="primary" :loading="markingAll" :disabled="markingAll" @click="markAll">{{ t("notifications.markAllRead") }}</v-btn>
+        <v-btn icon="mdi-close" size="small" variant="text" :aria-label="$tx('Close notifications')" @click="open = false" />
       </header>
-      <div class="notification-filters" aria-label="Notification filters">
-        <button v-for="option in filters" :key="option.value" type="button" :class="{ selected: filter === option.value }" :aria-pressed="filter === option.value" @click="filter = option.value">{{ option.label }} <span>{{ option.value === 'all' ? store.items.length : store.unreadCount }}</span></button>
+      <div class="notification-filters" :aria-label="$tx('Notification filters')">
+        <button v-for="option in filters" :key="option.value" type="button" :class="{ selected: filter === option.value }" :aria-pressed="filter === option.value" @click="filter = option.value">{{ $tx(option.label) }} <span>{{ option.value === 'all' ? store.items.length : store.unreadCount }}</span></button>
       </div>
       <div class="notification-list">
-        <v-progress-linear v-if="store.loading && !store.items.length" indeterminate color="primary" aria-label="Loading notifications" />
+        <v-progress-linear v-if="store.loading && !store.items.length" indeterminate color="primary" :aria-label="$tx('Loading notifications')" />
         <template v-else-if="filteredItems.length">
           <div v-for="item in filteredItems" :key="item.id" class="notification-row" :class="{ unread: !item.read_at }">
             <span class="notification-icon" :class="`tone-${notificationColor(item.type)}`" aria-hidden="true"><v-icon :icon="notificationIcon(item.type)" size="19" /></span>
@@ -27,12 +27,12 @@
               <span>{{ item.body }}</span>
               <time :datetime="item.created_at">{{ relativeTime(item.created_at) }}</time>
             </button>
-            <v-btn v-if="!item.read_at" icon="mdi-check" variant="text" size="small" :aria-label="`Mark ${item.title} as read`" @click="markOne(item)" />
+            <v-btn v-if="!item.read_at" icon="mdi-check" variant="text" size="small" :aria-label="$tx('Mark {title} as read', { title: item.title })" @click="markOne(item)" />
           </div>
         </template>
-        <div v-else class="notification-empty"><v-icon icon="mdi-bell-check" size="28" aria-hidden="true" /><p>{{ filter === 'unread' ? 'All caught up.' : 'No notifications yet.' }}</p><span v-if="filter === 'all'">Messages and order updates appear here.</span></div>
+        <div v-else class="notification-empty"><v-icon icon="mdi-bell-check" size="28" aria-hidden="true" /><p>{{ filter === 'unread' ? $tx('All caught up.') : $tx('No notifications yet.') }}</p><span v-if="filter === 'all'">{{ $tx('Messages and order updates appear here.') }}</span></div>
       </div>
-      <div v-if="store.error" class="notification-error" role="alert">Notifications could not be updated. <button type="button" @click="store.load()">Try again</button></div>
+      <div v-if="store.error" class="notification-error" role="alert">{{ $tx('Notifications could not be updated.') }} <button type="button" @click="store.load()">{{ $tx('Try again') }}</button></div>
     </div>
   </v-menu>
 </template>
@@ -42,7 +42,10 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useNotificationsStore } from "@/stores/notifications";
 import { useUserPermissions } from "@/composables/useUserPermissions";
+import { useI18n } from "@/stores/locale";
 import { ROLE_SELLER } from "@/utils/auth";
+
+const { t } = useI18n();
 import { notificationColor, notificationIcon } from "@/services/notificationService";
 import type { InAppNotification } from "@/services/notificationService";
 import { notificationDestination } from "@/components/notifications/notificationDestination";

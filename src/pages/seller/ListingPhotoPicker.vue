@@ -35,17 +35,17 @@ const drop = (event: DragEvent) => {
 <template>
   <div class="photo-picker">
     <input ref="input" hidden tabindex="-1" type="file" accept="image/png,image/jpeg,image/webp" :disabled="disabled" @change="onInputChange" />
-    <button type="button" class="photo-dropzone" :class="{ 'photo-dropzone--active': dragging, 'photo-dropzone--filled': src }" :disabled="disabled" :aria-label="src ? 'Replace listing photo' : 'Choose listing photo'" @click="openPicker" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
+    <button type="button" class="photo-dropzone" :class="{ 'photo-dropzone--active': dragging, 'photo-dropzone--filled': src }" :disabled="disabled" :aria-label="src ? $tx('Replace listing photo') : $tx('Choose listing photo')" @click="openPicker" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="drop">
       <img v-if="src" :src="src" :alt="alt" />
-      <span v-else class="photo-empty"><v-icon icon="mdi-image-plus" size="28" aria-hidden="true" /><strong>Drop a photo or browse</strong><small>PNG, JPG or WEBP · up to 5 MB</small></span>
+      <span v-else class="photo-empty"><v-icon icon="mdi-image-plus" size="28" aria-hidden="true" /><strong>{{ $tx('Drop a photo or browse') }}</strong><small>{{ $tx('PNG, JPG or WEBP · up to 5 MB') }}</small></span>
     </button>
     <div v-if="src" class="photo-controls">
-      <span><v-icon icon="mdi-check-circle" size="16" aria-hidden="true" />{{ pending ? 'New photo selected' : 'Current photo' }}</span>
-      <button type="button" :disabled="disabled" @click="openPicker">Replace photo</button>
-      <button v-if="pending" type="button" :disabled="disabled" @click="emit('clear')">{{ clearLabel }}</button>
+      <span><v-icon icon="mdi-check-circle" size="16" aria-hidden="true" />{{ pending ? $tx('New photo selected') : $tx('Current photo') }}</span>
+      <button type="button" :disabled="disabled" @click="openPicker">{{ $tx('Replace photo') }}</button>
+      <button v-if="pending" type="button" :disabled="disabled" @click="emit('clear')">{{ $tx(clearLabel) }}</button>
     </div>
-    <p v-if="error" class="photo-error" role="alert">{{ error }}</p>
-    <p v-else-if="src" class="photo-hint">PNG, JPG or WEBP · up to 5 MB</p>
+    <p v-if="error" class="photo-error" role="alert">{{ $tx(error) }}</p>
+    <p v-else-if="src" class="photo-hint">{{ $tx('PNG, JPG or WEBP · up to 5 MB') }}</p>
   </div>
 </template>
 

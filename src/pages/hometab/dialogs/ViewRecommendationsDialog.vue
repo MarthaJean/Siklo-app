@@ -9,12 +9,14 @@
             </v-img>
             <div v-else class="pd-media-placeholder"><v-icon icon="mdi-leaf" size="40" /></div>
           </div>
-          <p v-if="isRepresentativeDemoImage(recommendation.image_url)" class="pd-image-caption">Illustrative product image</p>
+          <p v-if="isRepresentativeDemoImage(recommendation.image_url)" class="pd-image-caption">
+            {{ t("marketplace.illustrativeImage") }}
+          </p>
         </div>
         <div class="pd-info">
           <div class="pd-topline">
-            <span class="pd-eyebrow">MARKETPLACE GOOD</span>
-            <v-btn icon="mdi-close" variant="text" size="small" aria-label="Close product details" class="pd-close" @click="close" />
+            <span class="pd-eyebrow">{{ t("marketplace.marketplaceGood") }}</span>
+            <v-btn icon="mdi-close" variant="text" size="small" :aria-label="t('common.close')" class="pd-close" @click="close" />
           </div>
           <div class="pd-meta">
             <span v-if="recommendation.tag">{{ recommendation.tag }}</span>
@@ -26,27 +28,85 @@
             <span v-if="recommendation.measurementUnit" class="pd-unit">/ {{ recommendation.measurementUnit }}</span>
           </div>
           <div class="pd-facts">
-            <p v-if="recommendation.availableQuantity !== null && recommendation.availableQuantity !== undefined"><v-icon icon="mdi-package-variant-closed" size="18" aria-hidden="true" />{{ stockLabel }}</p>
-            <p v-else><v-icon icon="mdi-package-variant-closed" size="18" aria-hidden="true" />Availability unverified</p>
-            <p v-if="recommendation.locality"><v-icon icon="mdi-map-marker-outline" size="18" aria-hidden="true" />{{ recommendation.locality }} <span class="pd-qualifier">· Public locality</span></p>
-            <p v-if="distanceFactLabel"><v-icon icon="mdi-map-marker-distance" size="18" aria-hidden="true" />{{ distanceFactLabel }}</p>
-            <p v-if="recommendation.seller"><v-icon icon="mdi-account-outline" size="18" aria-hidden="true" />{{ recommendation.seller }}</p>
-            <p v-if="hasReviews"><v-icon icon="mdi-star-outline" size="18" aria-hidden="true" />{{ recommendation.rating }} · {{ reviewLabel }}</p>
+            <p v-if="recommendation.availableQuantity !== null && recommendation.availableQuantity !== undefined">
+              <v-icon icon="mdi-package-variant-closed" size="18" aria-hidden="true" />{{ stockLabel }}
+            </p>
+            <p v-else>
+              <v-icon icon="mdi-package-variant-closed" size="18" aria-hidden="true" />{{ t("marketplace.availabilityUnverified") }}
+            </p>
+            <p v-if="recommendation.locality">
+              <v-icon icon="mdi-map-marker-outline" size="18" aria-hidden="true" />
+              {{ recommendation.locality }}
+              <span class="pd-qualifier">· {{ t("location.publicLocalityQualifier") }}</span>
+            </p>
+            <p v-if="distanceFactLabel">
+              <v-icon icon="mdi-map-marker-distance" size="18" aria-hidden="true" />{{ distanceFactLabel }}
+            </p>
+            <p v-if="recommendation.seller">
+              <v-icon icon="mdi-account-outline" size="18" aria-hidden="true" />{{ recommendation.seller }}
+            </p>
+            <p>
+              <v-icon
+                :icon="liveRatingSummary.rating_count > 0 ? 'mdi-star' : 'mdi-star-outline'"
+                size="18"
+                aria-hidden="true"
+                :class="{ 'pd-star-filled': liveRatingSummary.rating_count > 0 }"
+              />
+              {{ ratingFactLabel }}
+            </p>
           </div>
           <div v-if="recommendation.subtitle" class="pd-description">
-            <h3>About this good</h3>
+            <h3>{{ t("marketplace.aboutThisGood") }}</h3>
             <p>{{ recommendation.subtitle }}</p>
+            <UgcTranslateButton :text="recommendation.subtitle" content-type="product" compact />
           </div>
           <v-alert v-if="recommendation.purchaseEligible !== true" type="warning" variant="tonal" density="compact" class="pd-alert" icon="mdi-information-outline">
-            {{ recommendation.purchaseMessage || "Purchase availability could not be verified. You can still ask the supplier about this good." }}
+            {{ recommendation.purchaseMessage || t("marketplace.purchaseUnavailable") }}
           </v-alert>
           <div class="pd-actions">
-            <v-btn color="primary" variant="flat" prepend-icon="mdi-cart-outline" :disabled="recommendation.price == null || recommendation.purchaseEligible !== true || recommendation.availableQuantity === 0" :title="addToCartTitle" @click="$emit('add-to-cart', recommendation)">Add to Cart</v-btn>
-            <v-btn color="primary" variant="outlined" prepend-icon="mdi-chat-outline" @click="$emit('chat', recommendation)">Chat with Supplier</v-btn>
+            <v-btn color="primary" variant="flat" class="text-white" prepend-icon="mdi-cart-outline" :disabled="recommendation.price == null || recommendation.purchaseEligible !== true || recommendation.availableQuantity === 0" :title="addToCartTitle" @click="$emit('add-to-cart', recommendation)">
+              {{ t("marketplace.addToCart") }}
+            </v-btn>
+            <v-btn color="primary" variant="outlined" prepend-icon="mdi-chat-outline" @click="$emit('chat', recommendation)">
+              {{ t("marketplace.chatWithSupplier") }}
+            </v-btn>
           </div>
-          <p v-if="recommendation.price == null" class="pd-note">No price is listed yet. Ask the supplier about pricing.</p>
+          <p v-if="recommendation.price == null" class="pd-note">{{ t("marketplace.noPriceNote") }}</p>
         </div>
       </div>
+
+      <!-- Detailed Public Pickup Location Section (Enhancement A) -->
+      <section v-if="pickupDetails" class="pd-pickup-details" aria-labelledby="pd-pickup-heading">
+        <div class="pd-pickup-header">
+          <div>
+            <p class="pd-pickup-kicker">{{ t("location.publicLocalityQualifier") }}</p>
+            <h3 id="pd-pickup-heading">{{ t("location.pickupLocationDetailsHeading") }}</h3>
+          </div>
+          <span class="pd-precision-pill">{{ pickupPrecisionLabel }}</span>
+        </div>
+        <dl class="pd-pickup-grid">
+          <div v-if="pickupDetails.pickup_place_name" class="pd-pickup-item">
+            <dt>{{ t("location.pickupPointLabel") }}</dt>
+            <dd>{{ pickupDetails.pickup_place_name }}</dd>
+          </div>
+          <div v-if="formattedPickupAddress" class="pd-pickup-item pd-pickup-item--wide">
+            <dt>{{ t("location.publicAddressLabel") }}</dt>
+            <dd>{{ formattedPickupAddress }}</dd>
+          </div>
+          <div v-if="pickupDetails.pickup_landmark" class="pd-pickup-item pd-pickup-item--wide">
+            <dt>{{ t("location.landmarkLabel") }}</dt>
+            <dd>{{ pickupDetails.pickup_landmark }}</dd>
+          </div>
+          <div v-if="pickupDetails.pickup_instructions" class="pd-pickup-item pd-pickup-item--wide">
+            <dt>{{ t("location.instructionsLabel") }}</dt>
+            <dd>
+              <span>{{ pickupDetails.pickup_instructions }}</span>
+              <UgcTranslateButton :text="pickupDetails.pickup_instructions" content-type="pickup" compact />
+            </dd>
+          </div>
+        </dl>
+      </section>
+
       <ProductLocationMap
         v-if="model"
         :listing-id="resolvedListingId"
@@ -57,16 +117,25 @@
         :approximate-distance-km="recommendation.approximateDistanceKm ?? null"
         @set-location="$emit('set-location')"
       />
+
+      <!-- Verified Buyer Product Ratings & Reviews Section (Enhancement C) -->
+      <ProductRatingsSection v-if="model && resolvedListingId" :listing-id="resolvedListingId" />
     </v-card>
   </v-dialog>
-</template><script setup lang="ts">
+</template>
+
+<script setup lang="ts">
 import { computed } from "vue";
 import { useDisplay } from "vuetify";
 import type { RecommendationItem } from "@/pages/hometab/data/recommendationsData";
 import { formatPricePhp } from "@/pages/hometab/utils/helpers";
 import { isRepresentativeDemoImage } from "@/utils/demoProductImages";
 import ProductLocationMap from "@/pages/hometab/components/ProductLocationMap.vue";
-import { formatApproximateDistance } from "@/utils/proximity";
+import ProductRatingsSection from "@/components/ratings/ProductRatingsSection.vue";
+import UgcTranslateButton from "@/components/common/UgcTranslateButton.vue";
+import { useProductRatingsStore } from "@/stores/productRatings";
+import { tx, useI18n } from "@/stores/locale";
+import { formatDetailedPickupAddress } from "@/utils/listingPickupLocation";
 
 type Props = {
   modelValue: boolean;
@@ -86,6 +155,8 @@ const emit = defineEmits<{
 }>();
 
 const { width } = useDisplay();
+const ratingsStore = useProductRatingsStore();
+const { t, distanceText, ratingSummaryText } = useI18n();
 const isMobile = computed(() => width.value < 800);
 
 const model = computed({
@@ -97,31 +168,6 @@ const close = () => {
   emit("update:modelValue", false);
 };
 
-const hasReviews = computed(() => (props.recommendation?.reviews || 0) > 0);
-
-const reviewLabel = computed(() => {
-  const count = props.recommendation?.reviews || 0;
-  if (!count) return "No ratings yet";
-  return `${count} ${count === 1 ? "review" : "reviews"}`;
-});
-
-const addToCartTitle = computed(() => {
-  if (props.recommendation?.price == null) {
-    return "A listed price is required before adding to cart";
-  }
-  if (props.recommendation.purchaseEligible !== true) {
-    return props.recommendation.purchaseMessage || "This product is unavailable for purchase";
-  }
-  return undefined;
-});
-
-const stockLabel = computed(() => {
-  const quantity = props.recommendation?.availableQuantity;
-  if (quantity === null || quantity === undefined) return "Stock unavailable";
-  const unit = props.recommendation?.measurementUnit || "unit";
-  return `${quantity} ${quantity === 1 ? unit : `${unit}s`} available`;
-});
-
 const resolvedListingId = computed<number | null>(() => {
   if (typeof props.recommendation?.listingId === "number") {
     return props.recommendation.listingId;
@@ -130,8 +176,50 @@ const resolvedListingId = computed<number | null>(() => {
   return match ? Number(match[1]) : null;
 });
 
+const liveRatingSummary = computed(() => ratingsStore.getSummary(resolvedListingId.value));
+
+const ratingFactLabel = computed(() =>
+  ratingSummaryText(
+    liveRatingSummary.value.average_rating,
+    liveRatingSummary.value.rating_count,
+  ),
+);
+
+const pickupDetails = computed(() => props.recommendation?.pickupDetails ?? null);
+
+const formattedPickupAddress = computed(() =>
+  pickupDetails.value ? formatDetailedPickupAddress(pickupDetails.value) : "",
+);
+
+const pickupPrecisionLabel = computed(() => {
+  const prec = pickupDetails.value?.location_precision;
+  if (prec === "confirmed_pin") return t("location.precisionConfirmedPin");
+  if (prec === "barangay" || pickupDetails.value?.pickup_barangay) {
+    return t("location.precisionBarangay");
+  }
+  return t("location.precisionLocality");
+});
+
+const addToCartTitle = computed(() => {
+  if (props.recommendation?.price == null) {
+    return t("marketplace.noPriceNote");
+  }
+  if (props.recommendation.purchaseEligible !== true) {
+    return props.recommendation.purchaseMessage || t("marketplace.purchaseUnavailable");
+  }
+  return undefined;
+});
+
+const stockLabel = computed(() => {
+  const quantity = props.recommendation?.availableQuantity;
+  if (quantity === null || quantity === undefined) return t("marketplace.availabilityUnverified");
+  const unit = props.recommendation?.measurementUnit || "unit";
+  const unitText = quantity === 1 ? unit : `${unit}s`;
+  return t("marketplace.availableStock", { count: quantity, unit: tx(unitText) });
+});
+
 const distanceFactLabel = computed(() =>
-  formatApproximateDistance(props.recommendation?.approximateDistanceKm),
+  distanceText(props.recommendation?.approximateDistanceKm),
 );
 </script>
 
@@ -145,7 +233,7 @@ const distanceFactLabel = computed(() =>
 .pd-media-placeholder { display: grid; place-items: center; width: 100%; height: 100%; color: rgb(var(--v-theme-on-surface-variant)); }
 .pd-info { display: flex; flex-direction: column; min-width: 0; padding: 24px 28px 26px; }
 .pd-topline { display: flex; align-items: center; justify-content: space-between; min-height: 34px; }
-.pd-eyebrow { color: rgb(var(--v-theme-primary)); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.pd-eyebrow { color: rgb(var(--v-theme-primary)); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .pd-close { flex: none; }
 .pd-meta { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; color: rgb(var(--v-theme-on-surface-variant)); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
 .pd-meta span + span::before { content: '·'; margin-right: 9px; }
@@ -156,22 +244,22 @@ const distanceFactLabel = computed(() =>
 .pd-facts { padding: 12px 0; border-top: 1px solid rgba(var(--v-theme-on-surface), .13); border-bottom: 1px solid rgba(var(--v-theme-on-surface), .13); }
 .pd-facts p { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; line-height: 1.45; }
 .pd-facts .v-icon { flex: none; color: rgb(var(--v-theme-primary)); }
+.pd-facts .pd-star-filled { color: #c78b1b; }
 .pd-description { margin: 18px 0 20px; }
 .pd-description h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
-.pd-description p { margin: 0; color: rgb(var(--v-theme-on-surface-variant)); font-size: 14px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
-.pd-alert { margin-bottom: 16px; border-radius: 3px; }
-.pd-actions { display: flex; gap: 9px; margin-top: auto; }
-.pd-actions .v-btn { flex: 1 1 0; min-width: 0; min-height: 44px; height: auto; padding: 8px 10px; border-radius: 3px; }
-.pd-actions :deep(.v-btn__content) { white-space: normal; text-align: center; }
-.pd-note { margin: 9px 0 0; color: rgb(var(--v-theme-on-surface-variant)); font-size: 12px; }
-@media (max-width: 959px) {
-  .product-detail-card { max-height: 100dvh; border-radius: 0 !important; }
-  .pd-layout { grid-template-columns: 1fr; }
-  .pd-media { min-height: 0; height: min(34dvh, 290px); }
-  .pd-info { padding: 14px 18px 22px; }
-  .pd-meta { margin-top: 6px; }
-  .pd-title { font-size: 29px; }
-  .pd-actions { flex-wrap: wrap; }
-  .pd-actions .v-btn { flex-basis: 100%; }
-}
+.pd-description p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.pd-alert { margin-bottom: 16px; }
+.pd-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pd-note { margin: 10px 0 0; font-size: 12px; color: rgb(var(--v-theme-on-surface-variant)); }
+.pd-pickup-details { padding: 18px 28px; border-top: 1px solid rgba(var(--v-theme-on-surface), .14); background: rgba(var(--v-theme-surface-variant), .18); }
+.pd-pickup-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.pd-pickup-kicker { margin: 0; color: rgb(var(--v-theme-primary)); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.pd-pickup-header h3 { margin: 3px 0 0; font: 400 20px/1.2 Georgia, serif; }
+.pd-precision-pill { padding: 3px 8px; border: 1px solid rgba(var(--v-theme-primary), .35); border-radius: 2px; background: rgba(var(--v-theme-primary), .08); color: rgb(var(--v-theme-primary)); font-size: 11px; font-weight: 700; }
+.pd-pickup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+.pd-pickup-item { padding: 9px 12px; border: 1px solid rgba(var(--v-theme-on-surface), .12); border-radius: 3px; background: rgb(var(--v-theme-surface)); }
+.pd-pickup-item--wide { grid-column: 1 / -1; }
+.pd-pickup-item dt { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: rgb(var(--v-theme-on-surface-variant)); }
+.pd-pickup-item dd { margin: 3px 0 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 799px) { .pd-layout { grid-template-columns: minmax(0, 1fr); } .pd-media { min-height: 220px; max-height: 280px; } .pd-info { padding: 18px 16px 20px; } .pd-pickup-details { padding: 16px; } .pd-pickup-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

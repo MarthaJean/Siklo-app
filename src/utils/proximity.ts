@@ -1,5 +1,6 @@
 import type { ListingType } from "../stores/listingsData";
-import type { ListingPublicLocality } from "../stores/listingPublicLocalities";
+import type { ListingPublicLocality } from "./listingPickupLocation.ts";
+import { formatConcisePickupLocality } from "./listingPickupLocation.ts";
 import { getMarketplaceLocality } from "./marketplaceLocalities.ts";
 import { matchesMarketplaceQuery } from "../pages/hometab/utils/matchesMarketplaceQuery.ts";
 import { isValidCoordinatePair } from "./userLocation.ts";
@@ -13,10 +14,11 @@ export type ListingOrigin = {
   label: string;
   locality: string;
   province: string;
+  barangay?: string | null;
   localityType: "city" | "municipality";
   latitude: number;
   longitude: number;
-  isApproximateArea: true;
+  isApproximateArea: boolean;
 };
 
 export type ProximitySortMode =
@@ -153,6 +155,23 @@ export const resolveListingOrigin = (
     return null;
   }
 
+  const label =
+    formatConcisePickupLocality(locality) ||
+    `${locality.pickup_locality}, ${locality.pickup_province}`;
+
+  if (isValidCoordinatePair(locality.pickup_latitude, locality.pickup_longitude)) {
+    return {
+      label,
+      locality: locality.pickup_locality,
+      province: locality.pickup_province,
+      barangay: locality.pickup_barangay ?? null,
+      localityType: locality.pickup_locality_type,
+      latitude: Number(locality.pickup_latitude),
+      longitude: Number(locality.pickup_longitude),
+      isApproximateArea: locality.location_precision !== "confirmed_pin",
+    };
+  }
+
   const mapped = getMarketplaceLocality(
     locality.pickup_locality,
     locality.pickup_province,
@@ -162,9 +181,10 @@ export const resolveListingOrigin = (
   }
 
   return {
-    label: `${locality.pickup_locality}, ${locality.pickup_province}`,
+    label,
     locality: locality.pickup_locality,
     province: locality.pickup_province,
+    barangay: locality.pickup_barangay ?? null,
     localityType: locality.pickup_locality_type,
     latitude: mapped.coordinates[0],
     longitude: mapped.coordinates[1],
@@ -178,7 +198,10 @@ export const getListingLocalityLabel = (
 ): string | null => {
   const locality = localityByListingId.get(listingId);
   if (!locality || !locality.publicly_confirmed) return null;
-  return `${locality.pickup_locality}, ${locality.pickup_province}`;
+  return (
+    formatConcisePickupLocality(locality) ||
+    `${locality.pickup_locality}, ${locality.pickup_province}`
+  );
 };
 
 export interface ProximityDiscoveryOptions {

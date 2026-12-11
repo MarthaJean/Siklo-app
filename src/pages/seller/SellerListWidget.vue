@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tx } from "@/stores/locale";
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import { storeToRefs } from "pinia";
@@ -9,16 +10,22 @@ import {
   type ListingType,
 } from "@/stores/listingsData";
 import { useListingPublicLocalitiesStore } from "@/stores/listingPublicLocalities";
+import { useProductRatingsStore } from "@/stores/productRatings";
 import { useSellerTermsStore } from "@/stores/sellerTerms";
-import { getMappedMarketplaceLocalities } from "@/utils/marketplaceLocalities";
+import { txQuantity, useI18n } from "@/stores/locale";
+import {
+  formatConcisePickupLocality,
+  type ListingPickupDraft,
+} from "@/utils/listingPickupLocation";
 import {
   availableStock,
-  formatStockUnit,
   INVENTORY_UNIT_OPTIONS,
 } from "@/services/inventoryCore";
 import { isRepresentativeDemoImage } from "@/utils/demoProductImages";
 import SearchBar from "@/components/ui/SearchBar.vue";
 import ListingPhotoPicker from "@/pages/seller/ListingPhotoPicker.vue";
+import ListingLocationEditor from "@/components/location/ListingLocationEditor.vue";
+import ProductRatingsSection from "@/components/ratings/ProductRatingsSection.vue";
 import {
   formatPricePhp,
 } from "@/pages/hometab/utils/helpers";
@@ -32,7 +39,9 @@ const { smAndDown } = useDisplay();
 const authStore = useAuthUserStore();
 const listingsStore = useListingsDataStore();
 const publicLocalitiesStore = useListingPublicLocalitiesStore();
+const ratingsStore = useProductRatingsStore();
 const sellerTermsStore = useSellerTermsStore();
+const { t, ratingSummaryText } = useI18n();
 
 const { userData } = storeToRefs(authStore);
 const { listings, loading, error } = storeToRefs(listingsStore);
@@ -115,17 +124,34 @@ const localityByListingId = computed(() =>
   ),
 );
 
-const marketplaceLocalityOptions = getMappedMarketplaceLocalities();
-const marketplaceLocalitySelectOptions = [
-  { title: "Do not publish public locality", value: "" },
-  ...marketplaceLocalityOptions.map((entry) => ({
-    title: `${entry.locality}, ${entry.province}`,
-    value: `${entry.locality}|${entry.localityType}|${entry.province}`,
-  })),
-];
+const listingStatusLabel = (status: string | null | undefined) => {
+  const value = (status || "active").toLowerCase();
+  return tx(value.charAt(0).toUpperCase() + value.slice(1));
+};
+
+const sellerLocationLabel = (listingId: number) => {
+  const entry = localityByListingId.value.get(listingId);
+  if (!entry) return null;
+  const concise = formatConcisePickupLocality(entry) || `${entry.pickup_locality}, ${entry.pickup_province}`;
+  return entry.pickup_place_name ? `${entry.pickup_place_name} (${concise})` : concise;
+};
+
+// Seller read-only product reviews dialog
+const reviewsDialogOpen = ref(false);
+const reviewsTargetListing = ref<ListingType | null>(null);
+const openReviewsDialog = (listing: ListingType) => {
+  reviewsTargetListing.value = listing;
+  reviewsDialogOpen.value = true;
+};
+const listingRatingLabel = (listingId: number) => {
+  const s = ratingsStore.getSummary(listingId);
+  return ratingSummaryText(s.average_rating, s.rating_count);
+};
 
 // Edit dialog state
 const editDialogOpen = ref(false);
+const editLocationDraft = ref<ListingPickupDraft | null>(null);
+const editLocationEditorRef = ref<InstanceType<typeof ListingLocationEditor> | null>(null);
 const discardDialogOpen = ref(false);
 const editSnapshot = ref("");
 const editImageFile = ref<File | null>(null);
@@ -174,7 +200,7 @@ const editableSnapshot = computed(() => JSON.stringify({
   title: editForm.title, type: editForm.type, description: editForm.description,
   price: editForm.price, quality: editForm.quality, status: editForm.status,
   measurementUnit: editForm.measurementUnit, estimatedWeightKg: editForm.estimatedWeightKg,
-  localitySelection: editForm.localitySelection, imageFile: editImageFile.value?.name ?? null,
+  pickupLocation: editLocationDraft.value, imageFile: editImageFile.value?.name ?? null,
 }));
 const editDirty = computed(() => editDialogOpen.value && editSnapshot.value !== editableSnapshot.value);
 const requestCloseEdit = () => {
@@ -198,7 +224,10 @@ const loadSellerListings = async () => {
 
   await listingsStore.fetchListingsBySellerId(sellerId.value);
   const ownedListingIds = sellerListings.value.map((listing) => listing.id);
-  await publicLocalitiesStore.fetchSellerLocalities(ownedListingIds);
+  await Promise.all([
+    publicLocalitiesStore.fetchSellerLocalities(ownedListingIds),
+    ratingsStore.loadSummaries(ownedListingIds),
+  ]);
 };
 
 const openEditDialog = (listing: ListingType) => {
@@ -224,12 +253,29 @@ const openEditDialog = (listing: ListingType) => {
   existingImageUrl.value = listing.image_url;
 
   const existingLocality = localityByListingId.value.get(listing.id);
-  editForm.localitySelection = existingLocality
-    ? `${existingLocality.pickup_locality}|${existingLocality.pickup_locality_type}|${existingLocality.pickup_province}`
-    : "";
+  editLocationDraft.value = existingLocality
+    ? {
+        pickup_locality: existingLocality.pickup_locality,
+        pickup_locality_type: existingLocality.pickup_locality_type,
+        pickup_province: existingLocality.pickup_province,
+        pickup_barangay: existingLocality.pickup_barangay ?? null,
+        pickup_purok_sitio: existingLocality.pickup_purok_sitio ?? null,
+        pickup_street: existingLocality.pickup_street ?? null,
+        pickup_place_name: existingLocality.pickup_place_name ?? null,
+        pickup_landmark: existingLocality.pickup_landmark ?? null,
+        pickup_instructions: existingLocality.pickup_instructions ?? null,
+        pickup_latitude: existingLocality.pickup_latitude ?? null,
+        pickup_longitude: existingLocality.pickup_longitude ?? null,
+        location_precision: existingLocality.location_precision ?? "locality",
+        publicly_confirmed: existingLocality.publicly_confirmed,
+      }
+    : null;
 
   editDialogOpen.value = true;
   editSnapshot.value = editableSnapshot.value;
+  setTimeout(() => {
+    void editLocationEditorRef.value?.hydrateFromDraft(editLocationDraft.value);
+  }, 50);
 };
 defineExpose({
   refresh: loadSellerListings,
@@ -283,7 +329,7 @@ const saveListingEdits = async () => {
     if (editImageFile.value) {
       const uploaded = await listingsStore.uploadListingImage(editImageFile.value, sellerId.value);
       if (!uploaded) throw new Error(listingsStore.error || "Could not upload the new photo.");
-      imagePath = uploaded.path;
+      imagePath = uploaded.publicUrl || uploaded.path;
     }
     const updated = await listingsStore.updateListing(editingListingId.value, {
       title: editForm.title.trim(),
@@ -302,18 +348,12 @@ const saveListingEdits = async () => {
       throw new Error(listingWriteMessage("Could not save this listing. Please try again."));
     }
 
-    if (editForm.localitySelection) {
-      const [locality, localityType, province] =
-        editForm.localitySelection.split("|");
-      if (locality && province) {
-        await publicLocalitiesStore.savePublicLocality({
-          listing_id: editingListingId.value,
-          pickup_locality: locality,
-          pickup_locality_type:
-            localityType === "municipality" ? "municipality" : "city",
-          pickup_province: province,
-        });
-      }
+    if (editLocationDraft.value && editLocationDraft.value.publicly_confirmed) {
+      await publicLocalitiesStore.savePublicLocality({
+        listing_id: editingListingId.value,
+        ...editLocationDraft.value,
+        publicly_confirmed: true,
+      });
     } else if (localityByListingId.value.has(editingListingId.value)) {
       await publicLocalitiesStore.revokePublicLocality(editingListingId.value);
     }
@@ -375,7 +415,7 @@ const toggleListingStatus = async (listing: ListingType) => {
       throw new Error(listingWriteMessage("Could not change this listing's status. Please try again."));
     }
     toast.success(
-      `Listing marked as ${nextStatus === "active" ? "Active" : "Inactive"}.`,
+      tx(nextStatus === "active" ? "Listing marked as Active." : "Listing marked as Inactive."),
     );
   } catch (cause) {
     const message = listingWriteMessage(cause instanceof Error ? cause.message : "Could not change this listing's status.");
@@ -441,7 +481,7 @@ const revokeLocality = async (listingId: number) => {
   } catch (cause) {
     localityActionError.value =
       cause instanceof Error
-        ? `Could not stop sharing the locality: ${cause.message}`
+        ? tx("Could not stop sharing the locality: {reason}", { reason: cause.message })
         : "Could not stop sharing the locality. Please try again.";
   }
 };
@@ -458,23 +498,24 @@ watch(sellerId, () => {
 
 <template>
   <v-card class="seller-listings-panel" variant="outlined">
-    <div class="listing-ledger" aria-label="Inventory overview">
-      <div><span>Total listings</span><strong>{{ sellerListings.length }}</strong></div>
-      <div><span>Active</span><strong>{{ activeCount }}</strong></div>
-      <div><span>Inactive</span><strong>{{ inactiveCount }}</strong></div>
+    <div class="listing-ledger" :aria-label="$tx('Inventory overview')">
+      <div><span>{{ $tx('Total listings') }}</span><strong>{{ sellerListings.length }}</strong></div>
+      <div><span>{{ $tx('Active') }}</span><strong>{{ activeCount }}</strong></div>
+      <div><span>{{ $tx('Inactive') }}</span><strong>{{ inactiveCount }}</strong></div>
     </div>
 
     <div class="listing-toolbar px-4 pb-3">
       <div class="listing-filter-grid">
         <SearchBar
           v-model="searchQuery"
-          placeholder="Search materials by name or type"
+          :placeholder="$tx('Search materials by name or type')"
           class="listing-search"
         />
         <v-select
           v-model="categoryFilter"
           :items="categoryOptions"
-          label="Category"
+          :item-title="(o) => $tx(o.title)"
+          :label="$tx('Category')"
           variant="outlined"
           density="compact"
           hide-details
@@ -486,7 +527,8 @@ watch(sellerId, () => {
             { title: 'Newest first', value: 'newest' },
             { title: 'Oldest first', value: 'oldest' },
           ]"
-          label="Sort by"
+          :item-title="(o) => $tx(o.title)"
+          :label="$tx('Sort by')"
           variant="outlined"
           density="compact"
           hide-details
@@ -496,7 +538,7 @@ watch(sellerId, () => {
       <div
         class="listing-status-row"
         role="group"
-        aria-label="Filter listings by status"
+        :aria-label="$tx('Filter listings by status')"
       >
         <v-btn
           class="status-filter-btn"
@@ -505,7 +547,7 @@ watch(sellerId, () => {
           :aria-pressed="statusFilter === 'all'"
           @click="statusFilter = 'all'"
         >
-          All ({{ sellerListings.length }})
+          {{ $tx('All (') }}{{ sellerListings.length }})
         </v-btn>
         <v-btn
           class="status-filter-btn"
@@ -514,7 +556,7 @@ watch(sellerId, () => {
           :aria-pressed="statusFilter === 'active'"
           @click="statusFilter = 'active'"
         >
-          Active ({{ activeCount }})
+          {{ $tx('Active (') }}{{ activeCount }})
         </v-btn>
         <v-btn
           class="status-filter-btn"
@@ -523,10 +565,10 @@ watch(sellerId, () => {
           :aria-pressed="statusFilter === 'inactive'"
           @click="statusFilter = 'inactive'"
         >
-          Inactive ({{ inactiveCount }})
+          {{ $tx('Inactive (') }}{{ inactiveCount }})
         </v-btn>
       </div>
-      <p class="listing-result-count" role="status">Showing {{ filteredListings.length }} of {{ sellerListings.length }} listings</p>
+      <p class="listing-result-count" role="status">{{ $tx('Showing') }} {{ filteredListings.length }} {{ $tx('of') }} {{ sellerListings.length }} {{ $tx('listings') }}</p>
     </div>
 
     <v-divider />
@@ -538,15 +580,15 @@ watch(sellerId, () => {
         variant="tonal"
         class="mb-4"
       >
-        {{ localityActionError }}
+        {{ $tx(localityActionError) }}
       </v-alert>
 
       <v-alert v-if="!sellerId" type="info" variant="tonal">
-        Sign in with your Seller account to view and manage your listings.
+        {{ $tx('Sign in with your Seller account to view and manage your listings.') }}
       </v-alert>
 
       <v-alert v-else-if="error" type="error" variant="tonal" class="mb-4">
-        {{ error }}
+        {{ $tx(error) }}
       </v-alert>
 
       <v-progress-linear
@@ -564,10 +606,10 @@ watch(sellerId, () => {
           <v-icon icon="mdi-storefront-plus-outline" size="28" />
         </v-avatar>
         <h3 class="text-subtitle-1 font-weight-bold mb-1">
-          You haven’t published any listings yet
+          {{ $tx('You haven’t published any listings yet') }}
         </h3>
         <p class="text-body-2 text-medium-emphasis mb-4">
-          Start offering reusable materials, organic byproducts, or recyclables on Siklo Marketplace.
+          {{ $tx('Start offering reusable materials, organic byproducts, or recyclables on Siklo Marketplace.') }}
         </p>
         <v-btn
           color="primary"
@@ -576,7 +618,7 @@ watch(sellerId, () => {
           :disabled="!canManageListings"
           @click="emit('add-listing')"
         >
-          Create Your First Listing
+          {{ $tx('Create Your First Listing') }}
         </v-btn>
       </div>
 
@@ -587,46 +629,52 @@ watch(sellerId, () => {
         type="info"
         variant="tonal"
       >
-        No listings match your current search or status filter.
+        {{ $tx('No listings match your current search or status filter.') }}
       </v-alert>
 
       <div v-else class="inventory-table">
         <table>
           <thead><tr>
-            <th scope="col">Material</th><th scope="col">Price / unit</th><th scope="col">Available</th>
-            <th scope="col">Reserved</th><th scope="col">Status</th><th scope="col">Public locality</th><th scope="col">Actions</th>
+            <th scope="col">{{ $tx('Material') }}</th><th scope="col">{{ $tx('Price / unit') }}</th><th scope="col">{{ $tx('Available') }}</th>
+            <th scope="col">{{ $tx('Reserved') }}</th><th scope="col">{{ $tx('Status') }}</th><th scope="col">{{ $tx('Public locality') }}</th><th scope="col">{{ $tx('Actions') }}</th>
           </tr></thead>
           <tbody>
             <tr v-for="listing in filteredListings" :key="listing.id">
               <td class="material-column"><div class="material-cell">
                 <div class="listing-thumbnail">
-                  <v-img v-if="listing.image_url" :src="listing.image_url" :alt="listing.title || 'Material photo'" width="64" height="64" cover>
+                  <v-img v-if="listing.image_url" :src="listing.image_url" :alt="listing.title || $tx('Material photo')" width="64" height="64" cover>
                     <template #error><div class="image-placeholder"><v-icon icon="mdi-package-variant-closed" size="27" /></div></template>
                   </v-img>
-                  <div v-else class="image-placeholder" role="img" :aria-label="`No photo for ${listing.title || 'listing'}`"><v-icon icon="mdi-package-variant-closed" size="27" /></div>
+                  <div v-else class="image-placeholder" role="img" :aria-label="$tx('No photo for {name}', { name: listing.title || $tx('listing') })"><v-icon icon="mdi-package-variant-closed" size="27" /></div>
                 </div>
                 <div class="material-copy">
-                  <strong>{{ listing.title || 'Untitled listing' }}</strong>
-                  <span>{{ listing.type || 'General' }}</span>
-                  <small v-if="isRepresentativeDemoImage(listing.image_url)">Representative demo photo</small>
+                  <strong>{{ listing.title || $tx('Untitled listing') }}</strong>
+                  <span>{{ listing.type || $tx('General') }}</span>
+                  <small v-if="isRepresentativeDemoImage(listing.image_url)">{{ $tx('Representative demo photo') }}</small>
                 </div>
               </div></td>
-              <td class="inventory-price"><span class="inventory-mobile-label">Price / unit</span><strong>{{ formatPricePhp(listing.price) }}</strong><small>/ {{ listing.measurement_unit || 'unit' }}</small></td>
-              <td class="inventory-quantity"><span class="inventory-mobile-label">Available</span>{{ listing.stock_on_hand == null ? 'Not configured' : formatStockUnit(availableStock(listing.stock_on_hand, listing.stock_reserved) || 0, listing.measurement_unit) }}</td>
-              <td class="inventory-quantity inventory-reserved"><span class="inventory-mobile-label">Reserved</span>{{ formatStockUnit(listing.stock_reserved || 0, listing.measurement_unit) }}</td>
-              <td><span class="inventory-mobile-label">Status</span><span class="inventory-status" :class="(listing.status || 'active').toLowerCase() === 'active' ? 'inventory-status--active' : 'inventory-status--inactive'">{{ listing.status || 'active' }}</span></td>
-              <td><span class="inventory-mobile-label">Public locality</span><span v-if="localityByListingId.get(listing.id)">{{ localityByListingId.get(listing.id)?.pickup_locality }}, {{ localityByListingId.get(listing.id)?.pickup_province }}</span><span v-else class="text-medium-emphasis">Not shared</span></td>
+              <td class="inventory-price"><span class="inventory-mobile-label">{{ $tx('Price / unit') }}</span><strong>{{ formatPricePhp(listing.price) }}</strong><small>/ {{ listing.measurement_unit || 'unit' }}</small></td>
+              <td class="inventory-quantity"><span class="inventory-mobile-label">{{ $tx('Available') }}</span>{{ listing.stock_on_hand == null ? $tx('Not configured') : txQuantity(availableStock(listing.stock_on_hand, listing.stock_reserved) || 0, listing.measurement_unit) }}</td>
+              <td class="inventory-quantity inventory-reserved"><span class="inventory-mobile-label">{{ $tx('Reserved') }}</span>{{ txQuantity(listing.stock_reserved || 0, listing.measurement_unit) }}</td>
+              <td><span class="inventory-mobile-label">{{ $tx('Status') }}</span><span class="inventory-status" :class="(listing.status || 'active').toLowerCase() === 'active' ? 'inventory-status--active' : 'inventory-status--inactive'">{{ listingStatusLabel(listing.status) }}</span></td>
+              <td><span class="inventory-mobile-label">{{ t("location.sellerSectionTitle") }}</span><span v-if="sellerLocationLabel(listing.id)">{{ $tx(sellerLocationLabel(listing.id)) }}</span><span v-else class="text-medium-emphasis">{{ $tx('Not shared') }}</span>
+                <div class="listing-rating-inline">
+                  <v-icon :icon="ratingsStore.getSummary(listing.id).rating_count > 0 ? 'mdi-star' : 'mdi-star-outline'" size="13" class="rating-star-mini" aria-hidden="true" />
+                  <span>{{ listingRatingLabel(listing.id) }}</span>
+                </div>
+              </td>
               <td class="inventory-actions">
-                <v-btn variant="text" size="small" color="primary" prepend-icon="mdi-pencil" :aria-label="`Edit ${listing.title || 'listing'}`" :disabled="!canManageListings" @click="openEditDialog(listing)">Edit</v-btn>
+                <v-btn variant="text" size="small" color="primary" prepend-icon="mdi-star-outline" :aria-label="$tx('View reviews for {name}', { name: listing.title || $tx('listing') })" @click="openReviewsDialog(listing)">{{ t("ratings.viewReviews") }}</v-btn>
+                <v-btn variant="text" size="small" color="primary" prepend-icon="mdi-pencil" :aria-label="$tx('Edit {name}', { name: listing.title || $tx('listing') })" :disabled="!canManageListings" @click="openEditDialog(listing)">{{ t("common.edit") }}</v-btn>
                 <v-menu location="bottom end">
-                  <template #activator="{ props }"><v-btn v-bind="props" variant="text" size="small" icon="mdi-dots-vertical" :aria-label="`More actions for ${listing.title || 'listing'}`" :disabled="!canManageListings || statusUpdatingId === listing.id" /></template>
+                  <template #activator="{ props }"><v-btn v-bind="props" variant="text" size="small" icon="mdi-dots-vertical" :aria-label="$tx('More actions for {name}', { name: listing.title || $tx('listing') })" :disabled="!canManageListings || statusUpdatingId === listing.id" /></template>
                   <v-list density="compact">
-                    <v-list-item :title="(listing.status || 'active').toLowerCase() === 'active' ? 'Set inactive' : 'Set active'" @click="toggleListingStatus(listing)" />
-                    <v-list-item v-if="localityByListingId.has(listing.id)" title="Stop sharing locality" @click="revokeLocality(listing.id)" />
-                    <v-list-item :title="`Remove ${listing.title || 'listing'}`" base-color="error" :disabled="deleteChecking" @click="confirmDeleteListing(listing)" />
+                    <v-list-item :title="(listing.status || 'active').toLowerCase() === 'active' ? $tx('Set inactive') : $tx('Set active')" @click="toggleListingStatus(listing)" />
+                    <v-list-item v-if="localityByListingId.has(listing.id)" :title="$tx('Stop sharing locality')" @click="revokeLocality(listing.id)" />
+                    <v-list-item :title="$tx('Remove {name}', { name: listing.title || $tx('listing') })" base-color="error" :disabled="deleteChecking" @click="confirmDeleteListing(listing)" />
                   </v-list>
                 </v-menu>
-                <v-progress-circular v-if="statusUpdatingId === listing.id" indeterminate size="16" width="2" aria-label="Updating listing" />
+                <v-progress-circular v-if="statusUpdatingId === listing.id" indeterminate size="16" width="2" :aria-label="$tx('Updating listing')" />
               </td>
             </tr>
           </tbody>
@@ -645,17 +693,17 @@ watch(sellerId, () => {
     >
       <v-card class="edit-listing-card" @keydown.esc.stop.prevent="requestCloseEdit">
         <header class="edit-listing-header">
-          <div class="edit-listing-heading"><div><p class="edit-eyebrow">SIKLO / INVENTORY</p><h2>Edit listing</h2></div><v-btn icon="mdi-close" variant="text" aria-label="Close edit listing" :disabled="editSaving || replenishSaving" @click="requestCloseEdit" /></div>
+          <div class="edit-listing-heading"><div><p class="edit-eyebrow">{{ $tx('SIKLO / INVENTORY') }}</p><h2>{{ $tx('Edit listing') }}</h2></div><v-btn icon="mdi-close" variant="text" :aria-label="$tx('Close edit listing')" :disabled="editSaving || replenishSaving" @click="requestCloseEdit" /></div>
           <div class="edit-product-identity">
-            <v-img v-if="existingImageUrl" :src="existingImageUrl" :alt="editingListing?.title || 'Current listing photo'" width="42" height="42" cover />
+            <v-img v-if="existingImageUrl" :src="existingImageUrl" :alt="editingListing?.title || $tx('Current listing photo')" width="42" height="42" cover />
             <v-icon v-else icon="mdi-package-variant-closed" size="24" aria-hidden="true" />
-            <span><strong>{{ editingListing?.title || 'Listing' }}</strong><small>{{ editingListing?.type || 'Material' }}</small></span>
+            <span><strong>{{ editingListing?.title || $tx('Listing') }}</strong><small>{{ editingListing?.type || $tx('Material') }}</small></span>
             <span class="inventory-status" :class="editForm.status === 'active' ? 'inventory-status--active' : 'inventory-status--inactive'">{{ editForm.status }}</span>
           </div>
         </header>
         <v-card-text class="edit-listing-content">
-          <section class="edit-section"><h3 class="edit-section-heading">Material information</h3>
-          <label class="edit-field-label" for="edit-title">Listing title</label>
+          <section class="edit-section"><h3 class="edit-section-heading">{{ $tx('Material information') }}</h3>
+          <label class="edit-field-label" for="edit-title">{{ $tx('Listing title') }}</label>
           <v-text-field
             v-model="editForm.title"
             id="edit-title"
@@ -665,7 +713,7 @@ watch(sellerId, () => {
           />
           <v-row dense>
             <v-col cols="12" sm="6">
-              <label class="edit-field-label" for="edit-type">Material category</label>
+              <label class="edit-field-label" for="edit-type">{{ $tx('Material category') }}</label>
               <v-text-field
                 v-model="editForm.type"
                 id="edit-type"
@@ -674,7 +722,7 @@ watch(sellerId, () => {
               />
             </v-col>
             <v-col cols="12" sm="6">
-              <label class="edit-field-label" for="edit-quality">Condition / quality</label>
+              <label class="edit-field-label" for="edit-quality">{{ $tx('Condition / quality') }}</label>
               <v-select
                 v-model="editForm.quality"
                 id="edit-quality"
@@ -684,21 +732,21 @@ watch(sellerId, () => {
               />
             </v-col>
           </v-row>
-          <label class="edit-field-label" for="edit-description">Description</label>
+          <label class="edit-field-label" for="edit-description">{{ $tx('Description') }}</label>
           <v-textarea v-model="editForm.description" id="edit-description" rows="3" variant="outlined" density="comfortable" />
           </section>
-          <section class="edit-section"><h3 class="edit-section-heading">Pricing and availability</h3>
+          <section class="edit-section"><h3 class="edit-section-heading">{{ $tx('Pricing and availability') }}</h3>
           <v-row dense><v-col cols="12" sm="6">
-              <label class="edit-field-label" for="edit-price">Price in Philippine pesos</label>
+              <label class="edit-field-label" for="edit-price">{{ $tx('Price in Philippine pesos') }}</label>
               <v-text-field v-model.number="editForm.price" id="edit-price" type="number" min="0" step="0.01" prefix="₱" variant="outlined" density="comfortable" />
             </v-col><v-col cols="12" sm="6">
-              <label class="edit-field-label" for="edit-unit">Measurement unit</label>
+              <label class="edit-field-label" for="edit-unit">{{ $tx('Measurement unit') }}</label>
               <v-select v-model="editForm.measurementUnit" id="edit-unit" :items="INVENTORY_UNIT_OPTIONS" item-title="title" item-value="value" variant="outlined" density="comfortable" />
             </v-col><v-col cols="12" sm="6">
-              <label class="edit-field-label" for="edit-weight">Shipment weight per unit</label>
+              <label class="edit-field-label" for="edit-weight">{{ $tx('Shipment weight per unit') }}</label>
               <v-text-field v-model.number="editForm.estimatedWeightKg" id="edit-weight" type="number" min="0.01" step="0.01" suffix="kg" variant="outlined" density="comfortable" />
             </v-col><v-col cols="12" sm="6">
-              <label class="edit-field-label" for="edit-status">Listing status</label>
+              <label class="edit-field-label" for="edit-status">{{ $tx('Listing status') }}</label>
               <v-select
                 v-model="editForm.status"
                 id="edit-status"
@@ -713,10 +761,10 @@ watch(sellerId, () => {
               />
             </v-col>
           </v-row></section>
-          <section class="edit-section"><h3 class="edit-section-heading">Inventory management</h3>
-            <p class="edit-section-note">Current stock is read-only. Add stock separately from saving product details.</p>
-            <div class="edit-stock-summary"><div><span>Available</span><strong>{{ editForm.availableQuantity ?? 'Not configured' }}</strong><small>{{ editForm.measurementUnit || 'units' }}</small></div><div><span>Reserved</span><strong>{{ editingListing?.stock_reserved ?? 0 }}</strong><small>{{ editForm.measurementUnit || 'units' }}</small></div></div>
-            <div class="replenish-section"><h4>Replenish inventory</h4><p>Additions use the existing stock transaction and do not change reserved quantities.</p><label class="edit-field-label" for="edit-replenish">Quantity to add</label><div class="replenish-controls">
+          <section class="edit-section"><h3 class="edit-section-heading">{{ $tx('Inventory management') }}</h3>
+            <p class="edit-section-note">{{ $tx('Current stock is read-only. Add stock separately from saving product details.') }}</p>
+            <div class="edit-stock-summary"><div><span>{{ $tx('Available') }}</span><strong>{{ editForm.availableQuantity ?? $tx('Not configured') }}</strong><small>{{ editForm.measurementUnit || 'units' }}</small></div><div><span>{{ $tx('Reserved') }}</span><strong>{{ editingListing?.stock_reserved ?? 0 }}</strong><small>{{ editForm.measurementUnit || 'units' }}</small></div></div>
+            <div class="replenish-section"><h4>{{ $tx('Replenish inventory') }}</h4><p>{{ $tx('Additions use the existing stock transaction and do not change reserved quantities.') }}</p><label class="edit-field-label" for="edit-replenish">{{ $tx('Quantity to add') }}</label><div class="replenish-controls">
               <v-text-field
                 v-model.number="replenishQuantity"
                 id="edit-replenish"
@@ -737,27 +785,22 @@ watch(sellerId, () => {
                 :disabled="editSaving || replenishSaving || !replenishmentQuantityIsValid"
                 @click="replenishInventory"
               >
-                Add stock
+                {{ $tx('Add stock') }}
               </v-btn>
             </div></div>
           </section>
-          <section class="edit-section"><h3 class="edit-section-heading">Product photography</h3>
-            <ListingPhotoPicker :src="editImagePreview || existingImageUrl" :pending="!!editImageFile" :error="editPhotoError" :disabled="editSaving || replenishSaving" :alt="editForm.title || 'Listing photo'" clear-label="Undo replacement" @select="selectEditImage" @clear="clearEditImage" />
-            <p v-if="!editImageFile && isRepresentativeDemoImage(existingImageUrl)" class="edit-section-note">Representative demo photo. Replace it with your own photo whenever available.</p>
+          <section class="edit-section"><h3 class="edit-section-heading">{{ $tx('Product photography') }}</h3>
+            <ListingPhotoPicker :src="editImagePreview || existingImageUrl" :pending="!!editImageFile" :error="editPhotoError" :disabled="editSaving || replenishSaving" :alt="editForm.title || $tx('Listing photo')" clear-label="Undo replacement" @select="selectEditImage" @clear="clearEditImage" />
+            <p v-if="!editImageFile && isRepresentativeDemoImage(existingImageUrl)" class="edit-section-note">{{ $tx('Representative demo photo. Replace it with your own photo whenever available.') }}</p>
           </section>
-          <section class="edit-section"><h3 class="edit-section-heading">Public pickup locality</h3><p class="edit-section-note">Share only a general city or municipality. Clear the selection to withdraw it.</p>
-          <label class="edit-field-label" for="edit-locality">Public pickup city or municipality (optional)</label>
-          <v-select
-            v-model="editForm.localitySelection"
-            id="edit-locality"
-            :items="marketplaceLocalitySelectOptions"
-            item-title="title"
-            item-value="value"
-            hint="Only general city or municipality is shown publicly — never a private street address."
-            persistent-hint
-            variant="outlined"
-            density="comfortable"
-          /></section>
+          <section class="edit-section">
+            <ListingLocationEditor
+              ref="editLocationEditorRef"
+              v-model="editLocationDraft"
+              compact
+              :disabled="editSaving || replenishSaving"
+            />
+          </section>
         </v-card-text>
         <v-card-actions class="edit-listing-actions">
           <v-btn
@@ -765,29 +808,48 @@ watch(sellerId, () => {
             :disabled="editSaving || replenishSaving"
             @click="requestCloseEdit"
           >
-            Cancel
+            {{ t("common.cancel") }}
           </v-btn>
           <v-btn
             color="primary"
             variant="flat"
+            class="text-white"
             :loading="editSaving"
             :disabled="replenishSaving"
             @click="saveListingEdits"
           >
-            Save Changes
+            {{ t("common.saveChanges") }}
           </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
 
+    <!-- Seller Read-Only Product Reviews Dialog (Enhancement C) -->
+    <v-dialog v-model="reviewsDialogOpen" max-width="640" scrollable>
+      <v-card v-if="reviewsTargetListing" class="seller-reviews-dialog">
+        <header class="edit-listing-header">
+          <div class="edit-listing-heading">
+            <div>
+              <p class="edit-eyebrow">{{ t("seller.workspaceKicker") }}</p>
+              <h2>{{ reviewsTargetListing.title || $tx('Listing') }}</h2>
+            </div>
+            <v-btn icon="mdi-close" variant="text" :aria-label="t('common.close')" @click="reviewsDialogOpen = false" />
+          </div>
+        </header>
+        <v-card-text class="pa-0">
+          <ProductRatingsSection :listing-id="reviewsTargetListing.id" seller-read-only />
+        </v-card-text>
+      </v-card>
+    </v-dialog>
+
     <v-dialog v-model="discardDialogOpen" max-width="400">
       <v-card>
-        <v-card-title>Discard unsaved changes?</v-card-title>
-        <v-card-text>Your edits to this listing have not been saved.</v-card-text>
+        <v-card-title>{{ $tx('Discard unsaved changes?') }}</v-card-title>
+        <v-card-text>{{ $tx('Your edits to this listing have not been saved.') }}</v-card-text>
         <v-card-actions>
           <v-spacer />
-          <v-btn variant="text" @click="discardDialogOpen = false">Keep editing</v-btn>
-          <v-btn color="error" variant="flat" @click="discardDialogOpen = false; editDialogOpen = false; clearEditImage()">Discard</v-btn>
+          <v-btn variant="text" @click="discardDialogOpen = false">{{ $tx('Keep editing') }}</v-btn>
+          <v-btn color="error" variant="flat" @click="discardDialogOpen = false; editDialogOpen = false; clearEditImage()">{{ $tx('Discard') }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -795,16 +857,16 @@ watch(sellerId, () => {
     <!-- Delete Confirmation Dialog -->
     <v-dialog v-model="deleteDialogOpen" max-width="440" :persistent="deleteSaving">
       <v-card class="listing-remove-dialog">
-        <p class="listing-remove-eyebrow">SIKLO / INVENTORY</p>
-        <h2>{{ deleteKind === 'archive' ? 'Remove listing from inventory?' : 'Delete listing?' }}</h2>
-        <p class="listing-remove-copy"><strong>{{ deletingListing?.title || "This listing" }}</strong> — {{ deleteKind === 'archive' ? 'This listing is associated with existing records. It can be archived, but its order history must be preserved.' : 'This listing will be permanently removed from your inventory.' }}</p>
+        <p class="listing-remove-eyebrow">{{ $tx('SIKLO / INVENTORY') }}</p>
+        <h2>{{ deleteKind === 'archive' ? $tx('Remove listing from inventory?') : $tx('Delete listing?') }}</h2>
+        <p class="listing-remove-copy"><strong>{{ deletingListing?.title || $tx('This listing') }}</strong> — {{ deleteKind === 'archive' ? $tx('This listing is associated with existing records. It can be archived, but its order history must be preserved.') : $tx('This listing will be permanently removed from your inventory.') }}</p>
         <v-card-actions class="justify-end pa-0">
           <v-btn
             variant="text"
             :disabled="deleteSaving"
             @click="deleteDialogOpen = false; deletingListing = null; deleteKind = null"
           >
-            Cancel
+            {{ $tx('Cancel') }}
           </v-btn>
           <v-btn
             :color="deleteKind === 'archive' ? 'primary' : 'error'"
@@ -812,7 +874,7 @@ watch(sellerId, () => {
             :loading="deleteSaving"
             @click="executeDeleteListing"
           >
-            {{ deleteKind === 'archive' ? 'Archive listing' : 'Delete listing' }}
+            {{ deleteKind === 'archive' ? $tx('Archive listing') : $tx('Delete listing') }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -945,4 +1007,6 @@ watch(sellerId, () => {
   .inventory-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .inventory-table td:nth-child(6) { grid-column: 1 / -1; }
 }
+.listing-rating-inline { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 11.5px; color: rgb(var(--v-theme-on-surface-variant)); }
+.rating-star-mini { color: #c78b1b; }
 </style>

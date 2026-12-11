@@ -5,9 +5,11 @@ import InnerLayoutWrapper from '@/layouts/InnerLayoutWrapper.vue'
 import { adminDisplayName, adminRoleLabel, fetchAdminDirectory } from '@/services/adminUsers'
 import type { AdminDirectoryUser } from '@/services/adminUsers'
 import { getEmailInitials } from '@/utils/helpers'
+import { useI18n } from '@/stores/locale'
 import './adminWorkspace.css'
 
 const router = useRouter()
+const { t } = useI18n()
 const users = shallowRef<AdminDirectoryUser[]>([])
 const loading = shallowRef(true)
 const error = shallowRef('')
@@ -51,52 +53,52 @@ onMounted(load)
       <main class="admin-page">
         <header class="admin-heading admin-heading--actions">
           <div>
-            <p class="admin-eyebrow">SIKLO / ADMINISTRATION</p>
-            <h1>Administrator dashboard</h1>
-            <p>Manage registered users and monitor account activity.</p>
+            <p class="admin-eyebrow">{{ t("admin.kicker") }}</p>
+            <h1>{{ t("admin.dashboardTitle") }}</h1>
+            <p>{{ $tx('Manage registered users and monitor account activity.') }}</p>
           </div>
-          <v-btn variant="outlined" color="primary" prepend-icon="mdi-refresh" :loading="loading" @click="load">Refresh</v-btn>
+          <v-btn variant="outlined" color="primary" prepend-icon="mdi-refresh" :loading="loading" @click="load">{{ t("common.refresh") }}</v-btn>
         </header>
 
         <div v-if="error" class="admin-feedback" role="alert">
-          {{ error }} <button type="button" @click="load">Retry</button>
+          {{ $tx(error) }} <button type="button" @click="load">{{ $tx('Retry') }}</button>
         </div>
-        <section class="admin-overview admin-overview--five" aria-label="Registered account overview">
-          <button v-for="metric in metrics" :key="metric.label" type="button" class="admin-metric admin-metric--link" :aria-label="`View ${metric.label.toLowerCase()} in user management`" @click="router.push({ path: '/admin/user-management', query: metric.query })">
+        <section class="admin-overview admin-overview--five" :aria-label="$tx('Registered account overview')">
+          <button v-for="metric in metrics" :key="metric.label" type="button" class="admin-metric admin-metric--link" :aria-label="$tx('View {metric} in user management', { metric: $tx(metric.label) })" @click="router.push({ path: '/admin/user-management', query: metric.query })">
             <v-icon :icon="metric.icon" size="21" aria-hidden="true" />
-            <div><span>{{ metric.label }}</span><strong>{{ loading || error ? '—' : metric.value }}</strong></div>
+            <div><span>{{ $tx(metric.label) }}</span><strong>{{ loading || error ? '—' : metric.value }}</strong></div>
             <v-icon icon="mdi-arrow-right" size="16" class="admin-metric-arrow" aria-hidden="true" />
           </button>
         </section>
-        <p v-if="!loading && !error && unassigned" class="admin-role-note">{{ unassigned }} {{ unassigned === 1 ? 'account has' : 'accounts have' }} an unassigned role.</p>
+        <p v-if="!loading && !error && unassigned" class="admin-role-note">{{ unassigned }} {{ unassigned === 1 ? $tx('account has') : $tx('accounts have') }} {{ $tx('an unassigned role.') }}</p>
 
         <section class="admin-section" aria-labelledby="admin-recent-heading">
           <header class="admin-section-head">
-            <div><p class="admin-eyebrow">ACCOUNT ACTIVITY</p><h2 id="admin-recent-heading">Recently registered</h2></div>
-            <v-btn variant="text" color="primary" append-icon="mdi-arrow-right" to="/admin/user-management">View all users</v-btn>
+            <div><p class="admin-eyebrow">{{ $tx('ACCOUNT ACTIVITY') }}</p><h2 id="admin-recent-heading">{{ $tx('Recently registered') }}</h2></div>
+            <v-btn variant="text" color="primary" append-icon="mdi-arrow-right" to="/admin/user-management">{{ $tx('View all users') }}</v-btn>
           </header>
-          <div v-if="loading" class="admin-state" role="status"><v-progress-circular indeterminate size="24" /> Loading accounts…</div>
-          <div v-else-if="error" class="admin-state">Account activity is unavailable.</div>
-          <div v-else-if="!recentUsers.length" class="admin-state">No registered accounts yet.</div>
+          <div v-if="loading" class="admin-state" role="status"><v-progress-circular indeterminate size="24" /> {{ $tx('Loading accounts…') }}</div>
+          <div v-else-if="error" class="admin-state">{{ $tx('Account activity is unavailable.') }}</div>
+          <div v-else-if="!recentUsers.length" class="admin-state">{{ $tx('No registered accounts yet.') }}</div>
           <template v-else>
             <div class="admin-table-wrap">
               <table class="admin-table">
-                <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Account status</th><th>Registered</th><th>Actions</th></tr></thead>
+                <thead><tr><th>{{ $tx('User') }}</th><th>{{ $tx('Email') }}</th><th>{{ $tx('Role') }}</th><th>{{ $tx('Account status') }}</th><th>{{ $tx('Registered') }}</th><th>{{ $tx('Actions') }}</th></tr></thead>
                 <tbody><tr v-for="user in recentUsers" :key="user.id">
                   <td><div class="admin-user"><span class="admin-avatar" aria-hidden="true">{{ getEmailInitials(user.email) }}</span><div class="admin-user-copy"><strong>{{ adminDisplayName(user) }}</strong><small v-if="hasDistinctUsername(user)">@{{ user.username }}</small></div></div></td>
                   <td class="admin-break">{{ user.email }}</td>
-                  <td><span class="admin-role" :class="`admin-role--${user.role_id ?? 'unknown'}`">{{ adminRoleLabel(user.role_id) }}</span></td>
-                  <td><span class="admin-status" :class="user.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ user.suspended ? 'Suspended' : 'Available' }}</span></td>
+                  <td><span class="admin-role" :class="`admin-role--${user.role_id ?? 'unknown'}`">{{ $tx(adminRoleLabel(user.role_id)) }}</span></td>
+                  <td><span class="admin-status" :class="user.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ user.suspended ? $tx('Suspended') : $tx('Available') }}</span></td>
                   <td>{{ registeredDate(user.registered_at) }}</td>
-                  <td><v-btn variant="text" color="primary" size="small" @click="router.push({ path: '/admin/user-management', query: { user: user.id } })">View details</v-btn></td>
+                  <td><v-btn variant="text" color="primary" size="small" @click="router.push({ path: '/admin/user-management', query: { user: user.id } })">{{ $tx('View details') }}</v-btn></td>
                 </tr></tbody>
               </table>
             </div>
             <div class="admin-mobile-list">
               <article v-for="user in recentUsers" :key="user.id" class="admin-mobile-row">
                 <div class="admin-user"><span class="admin-avatar" aria-hidden="true">{{ getEmailInitials(user.email) }}</span><div class="admin-user-copy"><strong>{{ adminDisplayName(user) }}</strong><small v-if="hasDistinctUsername(user)">@{{ user.username }}</small><small>{{ user.email }}</small></div></div>
-                <p><span class="admin-role" :class="`admin-role--${user.role_id ?? 'unknown'}`">{{ adminRoleLabel(user.role_id) }}</span><span class="admin-status" :class="user.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ user.suspended ? 'Suspended' : 'Available' }}</span><span>{{ registeredDate(user.registered_at) }}</span></p>
-                <v-btn variant="text" color="primary" size="small" @click="router.push({ path: '/admin/user-management', query: { user: user.id } })">View details</v-btn>
+                <p><span class="admin-role" :class="`admin-role--${user.role_id ?? 'unknown'}`">{{ $tx(adminRoleLabel(user.role_id)) }}</span><span class="admin-status" :class="user.suspended ? 'admin-status--suspended' : 'admin-status--available'">{{ user.suspended ? $tx('Suspended') : $tx('Available') }}</span><span>{{ registeredDate(user.registered_at) }}</span></p>
+                <v-btn variant="text" color="primary" size="small" @click="router.push({ path: '/admin/user-management', query: { user: user.id } })">{{ $tx('View details') }}</v-btn>
               </article>
             </div>
           </template>

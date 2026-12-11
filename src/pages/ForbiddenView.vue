@@ -69,7 +69,7 @@ onMounted(async () => {
   <!-- Theme Loading State -->
   <v-overlay v-if="themeLoading" class="d-flex align-center justify-center">
     <v-progress-circular indeterminate size="64" color="primary" />
-    <div class="text-h6 ml-4">Loading theme...</div>
+    <div class="text-h6 ml-4">{{ $tx('Loading theme...') }}</div>
   </v-overlay>
 
   <!-- Theme Error State -->
@@ -80,8 +80,8 @@ onMounted(async () => {
     closable
     @click:close="themeError = null"
   >
-    <v-alert-title>Theme Loading Error</v-alert-title>
-    {{ themeError }}
+    <v-alert-title>{{ $tx('Theme Loading Error') }}</v-alert-title>
+    {{ $tx(themeError) }}
   </v-alert>
 
   <!-- Main Content -->
@@ -100,14 +100,12 @@ onMounted(async () => {
 
             <!-- Error Title -->
             <div class="text-h4 font-weight-light mb-4 text-error">
-              Access Forbidden
+              {{ $tx('Access Forbidden') }}
             </div>
 
             <!-- Error Description -->
             <div class="text-body-1 text-medium-emphasis mb-6">
-              You don't have permission to access this resource. This might be
-              because your user role doesn't include access to this page, or
-              your session has expired.
+              {{ $tx('You don\'t have permission to access this resource. This might be because your user role doesn\'t include access to this page, or your session has expired.') }}
             </div>
 
             <!-- Helpful Suggestions -->
@@ -117,12 +115,12 @@ onMounted(async () => {
               class="mb-6 text-left"
               icon="mdi-information-outline"
             >
-              <v-alert-title class="text-h6">What you can do:</v-alert-title>
+              <v-alert-title class="text-h6">{{ $tx('What you can do:') }}</v-alert-title>
               <ul class="mt-2">
-                <li>Contact your administrator to request access</li>
-                <li>Check if you're logged in with the correct account</li>
-                <li>Go back to the previous page</li>
-                <li>Return to the dashboard</li>
+                <li>{{ $tx('Contact your administrator to request access') }}</li>
+                <li>{{ $tx('Check if you\'re logged in with the correct account') }}</li>
+                <li>{{ $tx('Go back to the previous page') }}</li>
+                <li>{{ $tx('Return to the dashboard') }}</li>
               </ul>
             </v-alert>
 
@@ -142,7 +140,7 @@ onMounted(async () => {
                   :block="mobile"
                   @click="navigateToDashboard"
                 >
-                  Dashboard
+                  {{ $tx('Dashboard') }}
                 </v-btn>
               </v-col>
               <v-col :cols="mobile ? 12 : 'auto'" class="mx-2 mb-2">
@@ -154,7 +152,7 @@ onMounted(async () => {
                   :block="mobile"
                   @click="goBack"
                 >
-                  Go Back
+                  {{ $tx('Go Back') }}
                 </v-btn>
               </v-col>
               <v-col :cols="mobile ? 12 : 'auto'" class="mx-2">
@@ -166,14 +164,14 @@ onMounted(async () => {
                   :block="mobile"
                   @click="handleLogout"
                 >
-                  Logout
+                  {{ $tx('Logout') }}
                 </v-btn>
               </v-col>
             </v-row>
 
             <!-- Additional Help -->
             <div class="text-caption text-medium-emphasis">
-              Need access? Contact your system administrator.
+              {{ $tx('Need access? Contact your system administrator.') }}
             </div>
           </v-card-text>
         </v-container>

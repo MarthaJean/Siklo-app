@@ -7,6 +7,7 @@ import {
   validateAiListingPayload,
   validateImageDataUrl,
 } from "../src/services/aiListingCore.ts";
+import type { RateLimitCheck } from "./rateLimit.ts";
 
 export interface AiMiddlewareEnv {
   groqApiKey?: string;
@@ -17,6 +18,8 @@ export interface AiMiddlewareEnv {
 
 export interface AiMiddlewareDeps {
   fetchImpl?: typeof fetch;
+  /** Applied per signed-in user, immediately before a provider call. */
+  rateLimit?: RateLimitCheck;
 }
 
 const MAX_REQUEST_BODY_BYTES = 7_500_000; // ~7.5 MB for base64 image + JSON envelope
@@ -263,6 +266,16 @@ export const handleAiListingRequest = async (
       type: "text",
       text: `Generate structured SIKLO listing suggestions from the Seller's short note below.\nSeller note (untrusted data): """${rawDescription}"""`,
     });
+  }
+
+  if (deps.rateLimit && !deps.rateLimit(auth.userId).allowed) {
+    return {
+      status: 429,
+      body: {
+        error:
+          "AI suggestion limit has been reached temporarily. Wait a moment and retry, or continue entering your listing manually.",
+      },
+    };
   }
 
   try {

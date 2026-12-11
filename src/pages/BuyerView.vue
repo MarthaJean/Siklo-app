@@ -2,6 +2,9 @@
 import InnerLayoutWrapper from "@/layouts/InnerLayoutWrapper.vue";
 import ListingsView from "@/pages/hometab/ListingsView.vue";
 import AgriculturalInspiration from "@/pages/hometab/components/AgriculturalInspiration.vue";
+import { useI18n } from "@/stores/locale";
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -11,18 +14,18 @@ import AgriculturalInspiration from "@/pages/hometab/components/AgriculturalInsp
         <div class="marketplace-container">
           <section class="discovery-hero" aria-labelledby="discovery-title">
             <div class="hero-copy">
-              <p class="hero-kicker">SIKLO <span aria-hidden="true">/</span> THE CIRCULAR MARKET</p>
-              <h1 id="discovery-title">Good things grow<br class="hero-break" /> from what remains.</h1>
+              <p class="hero-kicker">SIKLO <span aria-hidden="true">/</span> {{ t("marketplace.kicker") }}</p>
+              <h1 id="discovery-title">{{ t("marketplace.heroTitle") }}</h1>
               <p class="hero-description">
-                Find agricultural byproducts and reusable materials from local sellers.
+                {{ t("marketplace.heroSubtitle") }}
               </p>
               <a class="hero-link" href="#latest-listings-heading">
-                Explore the market <v-icon icon="mdi-arrow-down-right" size="19" aria-hidden="true" />
+                {{ t("marketplace.exploreMarket") }} <v-icon icon="mdi-arrow-down-right" size="19" aria-hidden="true" />
               </a>
             </div>
             <div class="hero-art" aria-hidden="true">
               <img src="/assets/field-cycle.svg" alt="" />
-              <span class="hero-art-caption">FROM FIELD TO FUTURE &nbsp; · &nbsp; SIKLO</span>
+              <span class="hero-art-caption">{{ $tx('FROM FIELD TO FUTURE · SIKLO') }}</span>
             </div>
           </section>
 
@@ -30,7 +33,7 @@ import AgriculturalInspiration from "@/pages/hometab/components/AgriculturalInsp
           <AgriculturalInspiration />
           <footer class="home-footer">
             <span>SIKLO</span>
-            <span>Turning farm waste into value.</span>
+            <span>{{ t("common.footerTagline") }}</span>
           </footer>
         </div>
       </main>

@@ -1,87 +1,90 @@
 <template>
   <div class="messages-workspace" :class="{ 'thread-open': store.activeConversationId !== null }">
-    <aside class="inbox" aria-label="Conversation inbox">
+    <aside class="inbox" :aria-label="$tx('Conversation inbox')">
       <div class="inbox-head">
-        <p class="eyebrow">SIKLO / INBOX</p>
-        <div class="inbox-title"><h1>Messages</h1><span>{{ store.conversations.length }} conversations</span></div>
-        <v-text-field v-model="search" class="inbox-search" label="Search conversations" placeholder="Name, product, or order" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable />
-        <div class="inbox-filters" aria-label="Conversation filters">
-          <button v-for="option in filters" :key="option.value" type="button" :aria-pressed="filter === option.value" :class="{ selected: filter === option.value }" @click="filter = option.value">{{ option.label }} <span>{{ option.value === 'unread' ? unreadThreads : store.conversations.length }}</span></button>
+        <p class="eyebrow">{{ $tx('SIKLO / INBOX') }}</p>
+        <div class="inbox-title"><h1>{{ t("chat.title") }}</h1><span>{{ store.conversations.length }} {{ $tx('conversations') }}</span></div>
+        <v-text-field v-model="search" class="inbox-search" :label="$tx('Search conversations')" :placeholder="$tx('Name, product, or order')" prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable />
+        <div class="inbox-filters" :aria-label="$tx('Conversation filters')">
+          <button v-for="option in filters" :key="option.value" type="button" :aria-pressed="filter === option.value" :class="{ selected: filter === option.value }" @click="filter = option.value">{{ $tx(option.label) }} <span>{{ option.value === 'unread' ? unreadThreads : store.conversations.length }}</span></button>
         </div>
       </div>
       <div class="inbox-scroll">
-        <v-progress-linear v-if="initialLoading" indeterminate color="primary" aria-label="Loading conversations" />
+        <v-progress-linear v-if="initialLoading" indeterminate color="primary" :aria-label="$tx('Loading conversations')" />
         <template v-else-if="filteredConversations.length">
           <button v-for="conversation in filteredConversations" :key="conversation.id" class="inbox-row" :class="{ selected: store.activeConversationId === conversation.id }" type="button" :aria-current="store.activeConversationId === conversation.id ? 'true' : undefined" @click="select(conversation.id)">
             <span class="avatar" aria-hidden="true">{{ initials(conversation.other_participant_name) }}</span>
             <span class="row-copy">
-              <span class="row-title">{{ conversation.other_participant_name || 'Siklo member' }}</span>
-              <span class="row-context">{{ conversation.context_type === 'order' ? 'Order' : 'Product' }} · {{ conversation.context_title || (conversation.context_type === 'order' ? orderShort(conversation.order_id) : 'Listing unavailable') }}</span>
-              <span class="row-preview">{{ conversation.latest_message || 'No messages yet' }}</span>
+              <span class="row-title">{{ conversation.other_participant_name || $tx('Siklo member') }}</span>
+              <span class="row-context">{{ conversation.context_type === 'order' ? $tx('Order') : $tx('Product') }} · {{ conversation.context_title || (conversation.context_type === 'order' ? orderShort(conversation.order_id) : $tx('Listing unavailable')) }}</span>
+              <span class="row-preview">{{ conversation.latest_message || $tx('No messages yet') }}</span>
               <span class="row-time">{{ shortTime(conversation.latest_message_at || conversation.created_at) }}</span>
             </span>
-            <span v-if="conversation.unread_count > 0" class="unread-count" :aria-label="`${conversation.unread_count} unread messages`">{{ conversation.unread_count }}</span>
+            <span v-if="conversation.unread_count > 0" class="unread-count" :aria-label="$tx('{count} unread messages', { count: conversation.unread_count })">{{ conversation.unread_count }}</span>
           </button>
         </template>
         <div v-else class="inbox-empty">
           <v-icon :icon="filter === 'unread' ? 'mdi-check-circle' : 'mdi-message-text'" size="26" aria-hidden="true" />
-          <p>{{ search?.trim() ? 'No matching conversations.' : filter === 'unread' ? 'You are all caught up.' : 'No conversations yet.' }}</p>
-          <span v-if="!search?.trim() && filter === 'all'">Start a conversation from a product or order.</span>
+          <p>{{ search?.trim() ? $tx('No matching conversations.') : filter === 'unread' ? $tx('You are all caught up.') : $tx('No conversations yet.') }}</p>
+          <span v-if="!search?.trim() && filter === 'all'">{{ $tx('Start a conversation from a product or order.') }}</span>
         </div>
-        <div v-if="store.error" class="inline-error" role="alert">Messages could not be updated. <button type="button" @click="retry">Try again</button></div>
+        <div v-if="store.error" class="inline-error" role="alert">{{ $tx('Messages could not be updated.') }} <button type="button" @click="retry">{{ $tx('Try again') }}</button></div>
       </div>
     </aside>
 
-    <section class="thread" aria-label="Active conversation">
+    <section class="thread" :aria-label="$tx('Active conversation')">
       <template v-if="store.activeConversation">
         <header class="thread-head">
-          <v-btn icon="mdi-arrow-left" variant="text" class="mobile-back" aria-label="Back to conversations" @click="closeThread" />
+          <v-btn icon="mdi-arrow-left" variant="text" class="mobile-back" :aria-label="$tx('Back to conversations')" @click="closeThread" />
           <span class="avatar" aria-hidden="true">{{ initials(store.activeConversation.other_participant_name) }}</span>
           <div class="thread-person">
-            <strong>{{ store.activeConversation.other_participant_name || 'Siklo member' }}</strong>
-            <span>{{ store.activeConversation.context_type === 'order' ? 'Order coordination' : 'Product inquiry' }} · {{ store.activeConversation.context_title || (store.activeConversation.context_type === 'order' ? orderShort(store.activeConversation.order_id) : 'Listing unavailable') }}</span>
+            <strong>{{ store.activeConversation.other_participant_name || $tx('Siklo member') }}</strong>
+            <span>{{ store.activeConversation.context_type === 'order' ? $tx('Order coordination') : $tx('Product inquiry') }} · {{ store.activeConversation.context_title || (store.activeConversation.context_type === 'order' ? orderShort(store.activeConversation.order_id) : $tx('Listing unavailable')) }}</span>
           </div>
-          <v-btn v-if="contextListing" variant="text" color="primary" class="context-action" @click="viewProduct">View product</v-btn>
-          <v-btn v-else-if="contextOrder" variant="text" color="primary" class="context-action" @click="viewOrder">View order</v-btn>
+          <v-btn v-if="contextListing" variant="text" color="primary" class="context-action" @click="viewProduct">{{ $tx('View product') }}</v-btn>
+          <v-btn v-else-if="contextOrder" variant="text" color="primary" class="context-action" @click="viewOrder">{{ $tx('View order') }}</v-btn>
         </header>
         <div v-if="store.activeConversation.context_type === 'listing'" class="context-strip">
           <div
             class="context-picture"
             :role="contextImageFailed || !contextListing?.image_url ? 'img' : undefined"
-            :aria-label="contextImageFailed || !contextListing?.image_url ? 'Product image unavailable' : undefined"
+            :aria-label="contextImageFailed || !contextListing?.image_url ? $tx('Product image unavailable') : undefined"
           >
-            <v-img v-if="contextListing?.image_url && !contextImageFailed" :src="listingImage(contextListing.image_url)" :alt="contextListing.title || 'Product'" cover @error="contextImageFailed = true" />
+            <v-img v-if="contextListing?.image_url && !contextImageFailed" :src="listingImage(contextListing.image_url)" :alt="contextListing.title || $tx('Product')" cover @error="contextImageFailed = true" />
             <v-icon v-else icon="mdi-package-variant-closed" aria-hidden="true" />
           </div>
-          <div class="context-copy"><span>PRODUCT INQUIRY</span><strong>{{ contextListing?.title || store.activeConversation.context_title || 'Listing no longer available' }}</strong><small v-if="contextListing?.price != null">{{ price(contextListing.price) }}{{ contextListing.measurement_unit ? ` / ${contextListing.measurement_unit}` : '' }}</small></div>
+          <div class="context-copy"><span>{{ $tx('PRODUCT INQUIRY') }}</span><strong>{{ contextListing?.title || store.activeConversation.context_title || $tx('Listing no longer available') }}</strong><small v-if="contextListing?.price != null">{{ price(contextListing.price) }}{{ contextListing.measurement_unit ? ` / ${contextListing.measurement_unit}` : '' }}</small></div>
         </div>
         <div v-else class="context-strip">
           <div class="context-picture"><v-icon icon="mdi-package-variant-closed" aria-hidden="true" /></div>
-          <div class="context-copy"><span>ORDER COORDINATION</span><strong>{{ contextOrder ? `Order #${orderReference(contextOrder.id)}` : orderShort(store.activeConversation.order_id) }}</strong><small v-if="contextOrder">{{ orderStatusLabel(contextOrder.fulfillment_status) }} · {{ fulfillmentMethodLabel(contextOrder) }}</small></div>
+          <div class="context-copy"><span>{{ $tx('ORDER COORDINATION') }}</span><strong>{{ contextOrder ? $tx('Order #{reference}', { reference: orderReference(contextOrder.id) }) : orderShort(store.activeConversation.order_id) }}</strong><small v-if="contextOrder">{{ orderStatusLabel(contextOrder.fulfillment_status) }} · {{ fulfillmentMethodLabel(contextOrder) }}</small></div>
         </div>
         <div ref="threadBody" class="message-scroll" :class="{ 'is-empty': !store.loading && !store.messages.length && !store.error }" @scroll.passive="trackScroll">
-          <v-progress-linear v-if="store.loading" indeterminate color="primary" aria-label="Loading messages" />
+          <v-progress-linear v-if="store.loading" indeterminate color="primary" :aria-label="$tx('Loading messages')" />
           <div v-if="!store.loading && !store.messages.length && !store.error" class="thread-empty" role="status">
             <v-icon icon="mdi-message-text-outline" size="28" aria-hidden="true" />
-            <strong>Start the conversation</strong>
-            <span>This thread is new. Send a message below to begin.</span>
+            <strong>{{ $tx('Start the conversation') }}</strong>
+            <span>{{ $tx('This thread is new. Send a message below to begin.') }}</span>
           </div>
           <template v-for="entry in decoratedMessages" :key="entry.message.id">
             <div v-if="entry.date" class="date-separator"><time :datetime="entry.message.created_at">{{ entry.date }}</time></div>
             <div class="message-line" :class="{ outgoing: entry.message.sender_id === currentUserId, grouped: !entry.showSender }">
-              <span v-if="entry.showSender" class="message-sender">{{ entry.message.sender_id === currentUserId ? 'You' : entry.message.sender_name || store.activeConversation.other_participant_name || 'Siklo member' }}</span>
-              <div class="message-bubble">{{ entry.message.body }}</div>
+              <span v-if="entry.showSender" class="message-sender">{{ entry.message.sender_id === currentUserId ? $tx('You') : entry.message.sender_name || store.activeConversation.other_participant_name || $tx('Siklo member') }}</span>
+              <div class="message-bubble">
+                <span>{{ entry.message.body }}</span>
+                <UgcTranslateButton :text="entry.message.body" content-type="message" compact />
+              </div>
               <time class="message-time" :datetime="entry.message.created_at">{{ messageTime(entry.message.created_at) }}</time>
             </div>
           </template>
         </div>
         <form class="composer" @submit.prevent="submit">
-          <v-textarea ref="composerInput" v-model="draft" aria-label="Message" placeholder="Write a message…" variant="outlined" density="compact" rows="1" max-rows="5" auto-grow hide-details maxlength="2000" :disabled="store.sending" @keydown.enter="onEnter" />
-          <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-send" :loading="store.sending" :disabled="!draft.trim() || store.sending">Send</v-btn>
+          <v-textarea ref="composerInput" v-model="draft" :aria-label="$tx('Message')" :placeholder="t('chat.typeMessage')" variant="outlined" density="compact" rows="1" max-rows="5" auto-grow hide-details maxlength="2000" :disabled="store.sending" @keydown.enter="onEnter" />
+          <v-btn type="submit" color="primary" variant="flat" class="text-white" prepend-icon="mdi-send" :loading="store.sending" :disabled="!draft.trim() || store.sending">{{ t("chat.send") }}</v-btn>
         </form>
-        <div v-if="sendFailed" class="send-error" role="alert">Message not sent. Your text is still here. Try again.</div>
+        <div v-if="sendFailed" class="send-error" role="alert">{{ $tx('Message not sent. Your text is still here. Try again.') }}</div>
       </template>
-      <div v-else class="thread-placeholder"><v-icon icon="mdi-message-text" size="34" aria-hidden="true" /><h2>Select a conversation</h2><p>Choose a conversation to read or reply.</p></div>
+      <div v-else class="thread-placeholder"><v-icon icon="mdi-message-text" size="34" aria-hidden="true" /><h2>{{ t("chat.emptyTitle") }}</h2><p>{{ t("chat.emptyCopy") }}</p></div>
     </section>
   </div>
 </template>
@@ -93,12 +96,15 @@ import { supabase } from "@/lib/supabase";
 import { fetchOrdersByIds, fulfillmentMethodLabel, orderReference, orderStatusLabel } from "@/services/ordersService";
 import type { FulfillmentOrder } from "@/services/ordersService";
 import { useMessagingStore } from "@/stores/messaging";
+import { useI18n } from "@/stores/locale";
+import UgcTranslateButton from "@/components/common/UgcTranslateButton.vue";
 import { decorateMessages, filterConversations, unreadConversationCount } from "@/components/messaging/messagingPresentation";
 
 type ContextListing = { id: number; title: string | null; price: number | null; measurement_unit: string | null; image_url: string | null };
 const route = useRoute();
 const router = useRouter();
 const store = useMessagingStore();
+const { t } = useI18n();
 const search = ref("");
 const filter = ref<"all" | "unread">("all");
 const filters = [{ value: "all", label: "All" }, { value: "unread", label: "Unread" }] as const;

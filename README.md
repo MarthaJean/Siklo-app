@@ -141,12 +141,12 @@ Select the diagram to view it at full resolution. The browser uses a
 publishable/anon key; account permissions and data isolation depend on
 trusted server logic and Supabase row-level security.
 
-AI requests additionally use `POST /api/ai/listing-suggestions` in
-`server/aiListingMiddleware.ts`. The middleware verifies the Supabase session
-and trusted Seller role before calling Groq. Run the existing development
-server with `npm.cmd run dev -- --port 1212 --strictPort`. A static deployment
-of `dist/` does not run this endpoint. Vite preview also registers the handler,
-but it is not a hosted production backend.
+AI requests use `POST /api/ai/listing-suggestions` and `POST /api/ai/translate`.
+Both verify the Supabase session before calling Groq, and listing suggestions
+also require the trusted Seller role. Locally they run inside the development
+server (`npm.cmd run dev -- --port 1212 --strictPort`). On Vercel they run as
+the functions in `api/ai/`, which share the code in `server/`. See the
+[deployment handover](DEPLOYMENT_HANDOVER.md).
 
 ## Complete installation instructions
 
@@ -392,12 +392,11 @@ Run these from the repository root after `npm ci`:
   enforcement is validated.
 - A fresh Supabase project setup and the production migration-history
   reconciliation require a separately reviewed procedure.
-- AI suggestions require the local Vite server and a valid server-side Groq
-  key. Static production hosting alone does not serve the AI endpoint.
-- Exact per-listing road routes for Sellers with multiple pickup localities
-  require the pending route-function deployment. The client rejects mismatched
-  origins and displays a labeled straight-line fallback. See
-  [routing deployment notes](supabase/functions/resolve-delivery-routes/README.md).
+- AI suggestions and translation require a valid server-side Groq key and are
+  subject to that plan's rate limits.
+- When a road route cannot be confirmed for a listing's own pickup location, the
+  app displays a labeled straight-line fallback. See
+  [routing notes](supabase/functions/resolve-delivery-routes/README.md).
 
 ### Project structure
 
